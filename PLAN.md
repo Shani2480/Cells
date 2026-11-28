@@ -725,8 +725,8 @@ Name Box lists, live Flash Fill, .xlsb and .ods).
     opening, as Excel does. Reading checked against Excel's and LibreOffice's .ods of one workbook; what Cells
     writes opened in LibreOffice and in Excel and compared cell by cell. Open/Save types, desktop file
     associations and Android's Open with list both.
-    Limits: .xlsb rich-text runs are dropped, and conditional formats, data validation, pivot tables, external links
-    and connections don't open (a warning says so). .ods charts, pictures, shapes, conditional formats, validation
+    Limits: .xlsb files are opened, not saved (Phase 10 added rich text, conditional formats, validation,
+    PivotTables, external links and connections). .ods charts, pictures, shapes, conditional formats, validation
     and DataPilot tables don't open (a warning says so) and aren't saved; tables save as plain ranges with their
     structured references written as the cells they stand for (as Excel does); a spilled-range reference (A1#)
     saves as its value. LibreOffice sizes columns and fitted rows with its own fonts, so they can differ by a few
@@ -841,8 +841,13 @@ Chosen 2026-11-28. In this order, one commit per part; each part checked in Exce
 Decided 2026-11-28: .xlsb stays open-only (saves as .xlsx, as .xls do); .ods gets everything below; Ink Equation is
 included, on-device and opt-in.
 
-- ⬜ 1. .xlsb opens more: rich-text runs, conditional formats, data validation, PivotTables (caches and tables),
-  external links and connections (today a warning says they're dropped).
+- ✅ 1. .xlsb opens more: rich-text runs, conditional formats, data validation, PivotTables (caches, records,
+  layout, report and value filters, groups, calculated fields), AutoFilter columns, external links, data
+  connections and query tables (text imports, Power Query). Each converts to what Excel's own .xlsx of the same
+  workbook holds (tests compare the two); saved from Cells, all open in Excel 365 with no repair and the same
+  cells. Found on the way: a text import with no column kinds was written without `<textFields>`, which Excel
+  refuses to open (also from .xlsx); fixed. Limit: a text import's character set other than UTF-8, Windows
+  Western or DOS Latin 1 opens as Windows Western (a warning says so).
 - ⬜ 2. .ods round two, read and written, each checked in LibreOffice and Excel:
   ⬜ a. conditional formats (cell rules, colour scales, data bars, icon sets) and validation (lists, input and error
   messages); ⬜ b. pictures and shapes (images, text boxes, basic shapes, anchored to cells); ⬜ c. charts (the

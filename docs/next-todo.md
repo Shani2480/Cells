@@ -246,7 +246,7 @@ Chosen 2026-11-26; details and order in PLAN.md (Phase 9). The verify sweep goes
 
 Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 
-- [ ] 1 .xlsb opens rich text, conditional formats, validation, PivotTables, external links, connections
+- [x] 1 .xlsb opens rich text, conditional formats, validation, PivotTables, external links, connections
 - [ ] 2 .ods: a conditional formats + validation, b pictures + shapes, c charts, d DataPilot
 - [ ] 3 Themes: a Effects, b data bar / colour scale colours, c chart lumMod colours, d CF Custom Format
 - [ ] 4 Equations: a math font, Normal Text, size, alignment; b Unicode/LaTeX; c in-place editing; d Ink Equation

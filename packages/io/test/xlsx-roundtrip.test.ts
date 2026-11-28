@@ -233,6 +233,12 @@ describe("text links (connections and query tables)", () => {
     expect(conns).toContain(
       `<textPr prompt="0" codePage="1252" sourceFile="C:\\Users\\alex\\Documents\\codes.txt" firstRow="2" delimited="0" decimal="," thousands="." tab="0" qualifier="none"><textFields count="2"><textField type="text"/><textField type="DMY" position="4"/></textFields></textPr>`,
     )
+    // No column kinds set: Excel only opens the file with one general column written out.
+    const plain = linkedText()
+    plain.sheets[0].queryTables[0].options.columns = []
+    expect(part(await readZip(await saveXlsx(plain)), "xl/connections.xml")).toContain(
+      `delimiter="|"><textFields><textField/></textFields></textPr>`,
+    )
     expect(part(entries, "xl/queryTables/queryTable1.xml")).toContain(`name="sales"`)
     expect(part(entries, "xl/workbook.xml")).toContain(
       `<definedName name="sales" localSheetId="0">'Sales Data'!$A$1:$C$3</definedName>`,

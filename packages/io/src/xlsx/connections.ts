@@ -124,7 +124,10 @@ function textConnectionXml(id: number, q: QueryTable): string {
         (position, i) =>
           `<textField${attrText({ type: (o.columns[i] ?? "general") === "general" ? undefined : o.columns[i], position: position || undefined })}/>`,
       )
-  const textFields = fields.length ? `<textFields count="${fields.length}">${fields.join("")}</textFields>` : ""
+  // Excel won't open a text import without its textFields (it writes one general column when none is set).
+  const textFields = fields.length
+    ? `<textFields count="${fields.length}">${fields.join("")}</textFields>`
+    : `<textFields><textField/></textFields>`
   const textPr =
     `<textPr${attrText({
       prompt: "0",

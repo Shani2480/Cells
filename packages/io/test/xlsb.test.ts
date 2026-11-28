@@ -108,3 +108,21 @@ describe(".xlsb: PivotTables", () => {
     },
   )
 })
+
+describe(".xlsb: data connections and query tables", () => {
+  it.each(["conn", "conn2", "round2"])(
+    "%s opens with the connections and query tables of Excel's .xlsx (text files, Power Query)",
+    async (name) => {
+      const xlsb = await openXlsb(file(`${name}.xlsb`), `${name}.xlsb`)
+      const xlsx = await openXlsx(file(`${name}.xlsx`), `${name}.xlsx`)
+      // The same query tables (listed in the file's relationship order, which differs).
+      const queries = (wb: typeof xlsb.workbook) =>
+        wb.sheets.map((s) => [...s.queryTables].sort((a, b) => a.name.localeCompare(b.name)))
+      expect(queries(xlsb.workbook)).toEqual(queries(xlsx.workbook))
+      expect(queries(xlsb.workbook).flat().length).toBeGreaterThan(0)
+      expect(xlsb.workbook.queries).toEqual(xlsx.workbook.queries)
+      expect(xlsb.workbook.sheets.map((s) => s.tables)).toEqual(xlsx.workbook.sheets.map((s) => s.tables))
+      expect(xlsb.warnings.join("\n")).not.toMatch(/connection|queryTable/i)
+    },
+  )
+})

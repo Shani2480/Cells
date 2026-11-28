@@ -5,6 +5,7 @@ import { errorText, FormulaSkip } from "../xls/formula"
 import { rkValue } from "../xls/read"
 import { openXlsx, type OpenOptions, type XlsxRead } from "../xlsx/read"
 import { decodeXlsbFormula, type XlsbFormulaContext, type XlsbTable } from "./formula"
+import { connectionsXml, queryTableXml } from "./connections"
 import { pivotCacheXml, pivotRecordsXml, pivotTableXml } from "./pivot"
 import {
   AutoFilterReader,
@@ -570,7 +571,7 @@ function readTable(bytes: Uint8Array): Table | null {
       case 0x157: {
         // BrtBeginList
         const r = rfx(c)
-        c.u32()
+        const lt = c.u32()
         const id = c.u32()
         const headers = c.u32()
         const totals = c.u32()
@@ -582,7 +583,7 @@ function readTable(bytes: Uint8Array): Table | null {
           id,
           name: display,
           columns: [],
-          xml: `id="${id}" name="${x(name)}" displayName="${x(display)}" ref="${rangeRef(r.r0, r.r1, r.c0, r.c1)}"${headers ? "" : ` headerRowCount="0"`}${totals ? ` totalsRowCount="${totals}"` : ` totalsRowShown="0"`}${comment ? ` comment="${x(comment)}"` : ""}`,
+          xml: `id="${id}" name="${x(name)}" displayName="${x(display)}" ref="${rangeRef(r.r0, r.r1, r.c0, r.c1)}"${lt === 1 ? ` tableType="xml"` : lt >= 2 ? ` tableType="queryTable"` : ""}${headers ? "" : ` headerRowCount="0"`}${totals ? ` totalsRowCount="${totals}"` : ` totalsRowShown="0"`}${comment ? ` comment="${x(comment)}"` : ""}`,
         }
         break
       }
@@ -590,13 +591,16 @@ function readTable(bytes: Uint8Array): Table | null {
         // BrtBeginListCol
         const id = c.u32()
         const total = c.u32()
-        c.skip(16)
+        c.skip(12)
+        const queryField = c.u32() | 0
         const name = nullable(c)
         const caption = nullable(c) ?? name ?? `Column${id}`
         const label = nullable(c)
         table?.columns.push(caption)
         const fn = TOTALS[total] && total ? ` totalsRowFunction="${TOTALS[total]}"` : ""
-        cols.push(`<tableColumn id="${id}" name="${x(caption)}"${label ? ` totalsRowLabel="${x(label)}"` : ""}${fn}/>`)
+        cols.push(
+          `<tableColumn id="${id}" name="${x(caption)}"${queryField > 0 ? ` queryTableFieldId="${queryField}"` : ""}${label ? ` totalsRowLabel="${x(label)}"` : ""}${fn}/>`,
+        )
         break
       }
       case 0x201: {
@@ -1481,6 +1485,8 @@ const TYPES: Record<string, string> = {
   table: `${MAIN}.table+xml`,
   externalLink: `${MAIN}.externalLink+xml`,
   pivotTable: `${MAIN}.pivotTable+xml`,
+  connections: `${MAIN}.connections+xml`,
+  queryTable: `${MAIN}.queryTable+xml`,
   pivotCacheDefinition: `${MAIN}.pivotCacheDefinition+xml`,
   pivotCacheRecords: `${MAIN}.pivotCacheRecords+xml`,
 }
@@ -1631,6 +1637,21 @@ export async function xlsbToXlsx(
         const tname = xmlName(t.target)
         put(tname, table.xml, TYPES.table)
         own.push({ ...t, target: tname })
+        const trels: Rel[] = []
+        for (const tr of rels(t.target)) {
+          const qb = kind(tr) === "queryTable" ? get(tr.target) : undefined
+          if (!qb) continue
+          const qname = xmlName(tr.target)
+          put(qname, queryTableXml(qb), TYPES.queryTable)
+          trels.push({ ...tr, target: qname })
+        }
+        if (trels.length) put(relsOf(tname), relsXml(tname, trels))
+      } else if (k === "queryTable") {
+        const qb = get(t.target)
+        if (!qb) continue
+        const qname = xmlName(t.target)
+        put(qname, queryTableXml(qb), TYPES.queryTable)
+        own.push({ ...t, target: qname })
       } else if (k === "pivotTable") {
         const pb = get(t.target)
         if (!pb) continue
@@ -1741,8 +1762,13 @@ export async function xlsbToXlsx(
         put(name, link.xml, TYPES.externalLink)
         put(relsOf(name), relsXml(name, rels(r.target)))
         wbOwn.push({ ...r, target: name })
-      } else if (k === "connections")
-        warnings.push("The workbook has data connections, which Cells doesn't open from .xlsb files yet.")
+      } else if (k === "connections") {
+        const b = get(r.target)
+        if (!b) continue
+        const name = xmlName(r.target)
+        put(name, connectionsXml(b, warnings), TYPES.connections)
+        wbOwn.push({ ...r, target: name })
+      }
     } else wbOwn.push(r)
   }
   put(relsOf(wbName), relsXml(wbName, wbOwn))
