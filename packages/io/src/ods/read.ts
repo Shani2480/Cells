@@ -1,4 +1,4 @@
-import { columnName } from "@cells/core"
+import { columnName, type CFEntry, type CFStyle, type ValidationEntry } from "@cells/core"
 import { escapeXml, readZip, storedZip, type ZipEntry } from "@cells/ooxml"
 import { at, kids, parseTree, type XNode } from "../xlsx/dom"
 import { openXlsx, type OpenOptions, type XlsxRead } from "../xlsx/read"
@@ -6,13 +6,14 @@ import { formulaToFile } from "../xlsx/formula"
 import { pxToColWidth } from "../xlsx/units"
 import { formulaFromOds } from "./formula"
 import { formatFromOds } from "./numfmt"
+import { Areas, calcextRules, mapRules, validationsFromOds } from "./rules"
 
 /**
  * OpenDocument Spreadsheets (.ods, as LibreOffice, OpenOffice, Google Sheets and Excel write them). Cells writes the
  * document out as the .xlsx it would be (values, formulas, cell styles and number formats, column widths and row
  * heights, hidden rows, columns and sheets, merges, notes, links, named ranges, print ranges, frozen panes) and
- * opens that, so everything the .xlsx reader knows applies. Charts, pictures, conditional formats, validation and
- * pivot tables (DataPilot) aren't brought over yet; a warning says so.
+ * opens that, so everything the .xlsx reader knows applies. Conditional formats and validation are read into Cells'
+ * rules beside it (rules.ts). Charts, pictures and pivot tables (DataPilot) aren't brought over yet; a warning says so.
  */
 
 export class OdsError extends Error {
@@ -138,6 +139,7 @@ class Styles {
   private readonly dataStyles = new Map<string, XNode>()
   private readonly resolved = new Map<string, number>()
   private readonly fontFaces = new Map<string, string>()
+  private readonly displayNames = new Map<string, string>()
   readonly base: Font
   private readonly defaultProps: Props
 
@@ -153,8 +155,11 @@ class Styles {
         if (section.local !== "styles" && section.local !== "automatic-styles") continue
         for (const s of section.children) {
           const name = at(s, "name", NS.style)
-          if (s.local === "style" && at(s, "family", NS.style) === "table-cell" && name) this.cellStyles.set(name, s)
-          else if (/-style$/.test(s.local) && s.uri === NS.number && name) this.dataStyles.set(name, s)
+          if (s.local === "style" && at(s, "family", NS.style) === "table-cell" && name) {
+            this.cellStyles.set(name, s)
+            const display = at(s, "display-name", NS.style)
+            if (display && display !== name) this.displayNames.set(display, name)
+          } else if (/-style$/.test(s.local) && s.uri === NS.number && name) this.dataStyles.set(name, s)
           else if (s.local === "default-style" && at(s, "family", NS.style) === "table-cell")
             this.cellStyles.set("\u0000default", s)
         }
@@ -336,6 +341,54 @@ class Styles {
     return id
   }
 
+  private styleNamed(name: string): XNode | undefined {
+    return this.cellStyles.get(name) ?? this.cellStyles.get(this.displayNames.get(name) ?? "")
+  }
+
+  /** A cell style's style:map conditions (none for most). */
+  maps(name: string): XNode[] {
+    return kids(this.styleNamed(name), "map").filter((m) => m.uri === NS.style)
+  }
+
+  /**
+   * A conditional style (by name or display name) as what a rule changes: its own properties and its parents', not
+   * the defaults every cell has.
+   */
+  cfStyle(name: string): CFStyle | null {
+    const chain: XNode[] = []
+    let node = this.styleNamed(name)
+    for (let guard = 0; node && guard < 20; guard++) {
+      chain.unshift(node)
+      const parent = at(node, "parent-style-name", NS.style)
+      node = parent && parent !== "Default" ? this.styleNamed(parent) : undefined
+    }
+    if (!chain.length) return null
+    const p: Props = Object.assign({}, ...chain.map(propsOf))
+    const out: CFStyle = {}
+    const data = p["data-style"] ? this.dataStyles.get(p["data-style"]) : undefined
+    const code = data ? formatFromOds(data, (n) => this.dataStyles.get(n)) : ""
+    if (code && code !== "General") out.numberFormat = code
+    const hex = (v: string | undefined) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v!.toUpperCase() : null)
+    const font = hex(p["fo:color"])
+    if (font) out.fontColor = font
+    if (p["fo:font-weight"] === "bold" || Number(p["fo:font-weight"]) >= 600) out.bold = true
+    if (p["fo:font-style"] === "italic" || p["fo:font-style"] === "oblique") out.italic = true
+    const u = p["style:text-underline-style"]
+    if (u && u !== "none") out.underline = p["style:text-underline-type"] === "double" ? "double" : "single"
+    const strike = p["style:text-line-through-style"]
+    if (strike && strike !== "none") out.strike = true
+    const fill = hex(p["fo:background-color"])
+    if (fill) out.fill = fill
+    for (const side of ["top", "bottom", "left", "right"] as const) {
+      const b = BORDER_STYLE(p[`fo:border-${side}`] ?? p["fo:border"])
+      const key = `border${side[0].toUpperCase()}${side.slice(1)}` as "borderTop"
+      if (b)
+        out[key] =
+          b.color === "000000" ? { style: b.style as never } : { style: b.style as never, color: `#${b.color}` }
+    }
+    return out
+  }
+
   xml(): string {
     const list = (tag: string, items: string[]) => `<${tag} count="${items.length}">${items.join("")}</${tag}>`
     return (
@@ -500,7 +553,12 @@ function addressFromOds(text: string): string | null {
 }
 
 /** The .ods (or .ots) as an .xlsx package, and what didn't come along. */
-export async function odsToXlsx(bytes: Uint8Array): Promise<{ bytes: Uint8Array; warnings: string[] }> {
+/** A sheet's conditional formats and validation, read from the .ods beside the .xlsx it becomes. */
+export type OdsRules = { conditional: CFEntry[]; validations: ValidationEntry[] }
+
+export async function odsToXlsx(
+  bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array; warnings: string[]; rules: OdsRules[] }> {
   let entries: ZipEntry[]
   try {
     entries = await readZip(bytes)
@@ -545,6 +603,7 @@ export async function odsToXlsx(bytes: Uint8Array): Promise<{ bytes: Uint8Array;
   if (!tables.length) throw new OdsError("The spreadsheet has no sheets.", "damaged")
   const sheetNames = tables.map((t, i) => at(t, "name", NS.table) ?? `Sheet${i + 1}`)
   const sheets: string[] = []
+  const rules: OdsRules[] = []
   const definedNames: string[] = []
   const overrides: string[] = []
   let active = 0
@@ -605,6 +664,7 @@ export async function odsToXlsx(bytes: Uint8Array): Promise<{ bytes: Uint8Array;
       if (col >= MAX_COLS) break
     }
 
+    const areas = new Areas()
     const rowsXml: string[] = []
     const merges: string[] = []
     const mergeAreas: [number, number, number, number][] = []
@@ -629,6 +689,11 @@ export async function odsToXlsx(bytes: Uint8Array): Promise<{ bytes: Uint8Array;
         const covered = cell.local === "covered-table-cell"
         const own = at(cell, "style-name", NS.table)
         const styleName = own ?? colStyle[c] ?? rowDefault
+        // Which cells carry conditions (a style's style:map) and validation.
+        if (styleName && styles.maps(styleName).length)
+          areas.add("s:" + styleName, row, row + repeat - 1, c, c + span - 1)
+        const validation = at(cell, "content-validation-name", NS.table)
+        if (validation) areas.add("v:" + validation, row, row + repeat - 1, c, c + span - 1)
         const type = at(cell, "value-type", NS.office) ?? at(cell, "value-type", NS.calcext)
         const formula = at(cell, "formula", NS.table)
         const paragraphs = kids(cell, "p").map((p) => paragraph(p, source))
@@ -838,16 +903,16 @@ export async function odsToXlsx(bytes: Uint8Array): Promise<{ bytes: Uint8Array;
     if (area) definedNames.push(`<definedName name="_xlnm.Print_Area" localSheetId="${index}">${x(area)}</definedName>`)
     for (const exprs of kids(table, "named-expressions")) definedNames.push(...namedExpressions(exprs, index))
 
-    // What doesn't come along yet.
+    // Conditional formats: LibreOffice's own rules when it wrote them, ODF's conditions otherwise.
+    const cfStyle = (n: string) => styles.cfStyle(n)
+    const conditional = kids(table, "conditional-formats").length
+      ? calcextRules(table, cfStyle, warnings)
+      : mapRules(areas, (n) => styles.maps(n), cfStyle, warnings)
+    rules.push({ conditional, validations: validationsFromOds(spreadsheet, areas, warnings) })
   }
   for (const exprs of kids(spreadsheet, "named-expressions")) definedNames.push(...namedExpressions(exprs, -1))
   if (kids(spreadsheet, "data-pilot-tables").length)
     warnings.add("Pivot tables (DataPilot) in .ods files don't open in Cells yet.")
-  if (kids(spreadsheet, "content-validations").length)
-    warnings.add("Data validation in .ods files doesn't open in Cells yet.")
-  // calcext:conditional-formats live inside each table in LibreOffice's files.
-  if (/<calcext:conditional-formats/.test(source))
-    warnings.add("Conditional formatting in .ods files doesn't open in Cells yet.")
   if (/<draw:frame|<draw:custom-shape/.test(source))
     warnings.add("Charts, pictures and shapes in .ods files don't open in Cells yet.")
 
@@ -885,7 +950,11 @@ export async function odsToXlsx(bytes: Uint8Array): Promise<{ bytes: Uint8Array;
     `</Types>`
   const order = ["[Content_Types].xml", ...out.keys()]
   out.set("[Content_Types].xml", encoder.encode(contentTypes))
-  return { bytes: storedZip(order.map((name) => ({ name, data: out.get(name)! }))), warnings: [...warnings] }
+  return {
+    bytes: storedZip(order.map((name) => ({ name, data: out.get(name)! }))),
+    warnings: [...warnings],
+    rules,
+  }
 
   function namedExpressions(exprs: XNode, sheet: number): string[] {
     const list: string[] = []
@@ -912,6 +981,12 @@ export async function openOds(bytes: Uint8Array, fileName = "Book1.ods", options
     ...options,
     calculate: false,
   })
+  for (const [i, r] of converted.rules.entries()) {
+    const sheet = read.workbook.sheets[i]
+    if (!sheet) continue
+    sheet.conditional = r.conditional
+    sheet.validations = r.validations
+  }
   // Everything calculates again, as Excel does with an .ods: the saved results stand in until then.
   read.workbook.calc.rebuild(false)
   if (options.calculate !== false) read.workbook.calc.calculateNow(true)

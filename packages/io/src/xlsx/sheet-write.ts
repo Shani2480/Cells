@@ -460,7 +460,7 @@ function protectionXml(sheet: Sheet): string {
 
 // ── Conditional formatting ──────────────────────────────────────────────────────────────────────────────────
 
-const DATE_FORMULAS: Record<string, (a: string) => string> = {
+export const DATE_FORMULAS: Record<string, (a: string) => string> = {
   today: (a) => `FLOOR(${a},1)=TODAY()`,
   yesterday: (a) => `FLOOR(${a},1)=TODAY()-1`,
   tomorrow: (a) => `FLOOR(${a},1)=TODAY()+1`,

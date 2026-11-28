@@ -726,8 +726,8 @@ Name Box lists, live Flash Fill, .xlsb and .ods).
     writes opened in LibreOffice and in Excel and compared cell by cell. Open/Save types, desktop file
     associations and Android's Open with list both.
     Limits: .xlsb files are opened, not saved (Phase 10 added rich text, conditional formats, validation,
-    PivotTables, external links and connections). .ods charts, pictures, shapes, conditional formats, validation
-    and DataPilot tables don't open (a warning says so) and aren't saved; tables save as plain ranges with their
+    PivotTables, external links and connections). .ods charts, pictures, shapes and DataPilot tables don't
+    open (a warning says so) and aren't saved; tables save as plain ranges with their
     structured references written as the cells they stand for (as Excel does); a spilled-range reference (A1#)
     saves as its value. LibreOffice sizes columns and fitted rows with its own fonts, so they can differ by a few
     pixels; an intersection that spills (`=H1:H3 H2:H5`) is #VALUE! in LibreOffice, #SPILL! in Excel.
@@ -849,8 +849,16 @@ included, on-device and opt-in.
   refuses to open (also from .xlsx); fixed. Limit: a text import's character set other than UTF-8, Windows
   Western or DOS Latin 1 opens as Windows Western (a warning says so).
 - ⬜ 2. .ods round two, read and written, each checked in LibreOffice and Excel:
-  ⬜ a. conditional formats (cell rules, colour scales, data bars, icon sets) and validation (lists, input and error
-  messages); ⬜ b. pictures and shapes (images, text boxes, basic shapes, anchored to cells); ⬜ c. charts (the
+  ✅ a. conditional formats (every kind: cell values, text, dates, duplicates, top/bottom, average, blanks,
+  errors, formulas, colour scales, data bars, icon sets) and validation (every kind, input and error messages).
+  Read from LibreOffice's own rules or, in Excel's .ods, from the ODF conditions Excel writes (its formulas are read
+  back as the rules they stand for). Saved both ways: LibreOffice's rules, and ODF conditions on the cells' styles,
+  which Excel reads; whole-column rules stay a few rows in the file. Checked: Cells' .ods re-saved by LibreOffice
+  keeps every rule and validation; Excel 365 opens it and formats the cells of all 25 rules that format cells
+  exactly as its own .xlsx does (250 cells compared). Limits: Excel doesn't read colour scales, data bars or icon sets from any .ods (its own .ods leaves
+  them out); Excel saves the conditions back as formula rules; LibreOffice ignores ODF's "no dropdown" on a list
+  (it shows one, also for Excel's files); an icon set's reversed order isn't written.
+  ⬜ b. pictures and shapes (images, text boxes, basic shapes, anchored to cells); ⬜ c. charts (the
   embedded chart objects, mapped to Cells' chart types); ⬜ d. DataPilot tables as PivotTables.
 - ⬜ 3. Themes: ⬜ a. Effects: shapes use the theme's effect styles (effectRef), so the Effects gallery changes them;
   ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn

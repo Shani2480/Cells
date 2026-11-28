@@ -372,7 +372,7 @@ export class FileCommands {
     // CSV and text hold one sheet: Excel saves the active one after asking.
     if (isTextFile(ref.name) && doc.controller.wb.sheets.length > 1 && !(await this.ui.confirm(ONE_SHEET_MESSAGE)))
       return false
-    // OpenDocument has no charts, pictures, tables, conditional formats or validation as Cells keeps them.
+    // OpenDocument has no charts, pictures or tables as Cells keeps them.
     if (isOdsFile(ref.name) && !doc.odsAccepted) {
       if (!(await this.ui.confirm(ODS_MESSAGE))) return false
       doc.odsAccepted = true

@@ -2,6 +2,7 @@ import {
   displayText,
   isError,
   type Border,
+  type CFStyle,
   type CellStyle,
   type CellValue,
   type Range,
@@ -12,13 +13,15 @@ import type { SheetView } from "../xlsx/sheet-read"
 import { DEFAULT_FONT } from "../xlsx/styles"
 import { formulaToOds, type OdsFormulaContext } from "./formula"
 import { formatToOds } from "./numfmt"
+import { calcextFormat, cfStyleXml, formatsCells, mapCondition, validationXml, type OdsFx } from "./rules-write"
 
 /**
  * Saves a workbook as an OpenDocument Spreadsheet (.ods) that LibreOffice, Excel and Google Sheets open: every
  * sheet's values, formulas (in OpenFormula), cell formats and number formats, column widths, row heights, hidden
  * rows, columns and sheets, merged cells, notes, links, named ranges, print areas, frozen panes and the active
- * sheet. Charts, pictures, shapes, conditional formats, validation, tables (their ranges stay, as plain cells) and
- * PivotTables aren't part of it: Save asks first, as Excel does ("Some features might be lost").
+ * sheet, conditional formats (as LibreOffice's own rules and as ODF conditions Excel reads) and validation. Charts,
+ * pictures, shapes, tables (their ranges stay, as plain cells) and PivotTables aren't part of it: Save asks first, as
+ * Excel does ("Some features might be lost").
  */
 
 export type OdsSave = {
@@ -234,6 +237,48 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     }
     return name
   }
+  // Rules' formats: named styles in styles.xml (a condition's style has to be one), with their own data styles.
+  const cfStyles = new Map<string, string>()
+  const cfStyleList: string[] = []
+  const cfDataStyles: string[] = []
+  const cfStyleName = (st: CFStyle) => {
+    const key = JSON.stringify(st)
+    let name = cfStyles.get(key)
+    if (!name) {
+      name = `CellsCF${cfStyles.size + 1}`
+      cfStyles.set(key, name)
+      let data: string | null = null
+      if (st.numberFormat && st.numberFormat !== "General") {
+        data = `NC${cfStyles.size}`
+        cfDataStyles.push(formatToOds(st.numberFormat, data).xml)
+      }
+      cfStyleList.push(cfStyleXml(name, st, data, (b) => border(b)))
+    }
+    return name
+  }
+  // A cell's style with the conditions of the rules over it (ODF hangs conditions on cell styles).
+  const variants = new Map<string, string>()
+  let wantsBoolean = false
+  const withMaps = (id: number | undefined, maps: string, boolean: boolean): string | null => {
+    if (!maps) return boolean ? booleanStyle(id) : styleName(id)
+    const key = `${id ?? 0}|${boolean}|${maps}`
+    let name = variants.get(key)
+    if (!name) {
+      name = `cm${variants.size + 1}`
+      variants.set(key, name)
+      const st = id ? wb.styles.get(id) : {}
+      if (boolean) wantsBoolean = true
+      const data = boolean ? "NB" : (dataStyle(st.numberFormat)?.name ?? null)
+      cellStyleList.push(
+        odsCellStyle(name, boolean ? { ...st, numberFormat: undefined } : st, data, fontFace).replace(
+          /<\/style:style>$/,
+          maps + "</style:style>",
+        ),
+      )
+    }
+    return name
+  }
+  const validationList: string[] = []
   const columnStyles = new Map<string, string>()
   const rowStyles = new Map<string, string>()
   const autoXml: string[] = []
@@ -325,6 +370,115 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
       links.find((l) => r >= l.range.r0 && r <= l.range.r1 && k >= l.range.c0 && k <= l.range.c1)
     const defaultRow = sheet.rows.defaultSize
     const ctx: OdsFormulaContext = { tables, row: 0, sheet: sheet.name }
+
+    // Conditional formats as conditions on the cells' styles, and validation by name, cell by cell.
+    const fx: OdsFx = (f, row) => formulaToOds("=" + f, { ...ctx, row })?.replace(/^of:=/, "") ?? null
+    const cellAddr = (r: number, k: number) => `${plainSheet(sheet.name)}.${colLetters(k)}${r + 1}`
+    const rangeAddr = (r: Range) =>
+      `${cellAddr(r.r0, r.c0)}${r.r0 === r.r1 && r.c0 === r.c1 ? "" : `:${cellAddr(r.r1, r.c1)}`}`
+    const inside = (ranges: readonly Range[], r: number, k: number) =>
+      ranges.some((g) => r >= g.r0 && r <= g.r1 && k >= g.c0 && k <= g.c1)
+    const mapped: { ranges: Range[]; xml: string }[] = []
+    for (const e of sheet.conditional) {
+      if (!e.ranges.length || !formatsCells(e.rule)) continue
+      const cond = mapCondition(e.rule, e.ranges, fx)
+      if (cond)
+        mapped.push({
+          ranges: e.ranges,
+          xml: `<style:map style:condition="${x(cond)}" style:apply-style-name="${cfStyleName(e.rule.style)}" style:base-cell-address="${x(cellAddr(e.ranges[0].r0, e.ranges[0].c0))}"/>`,
+        })
+    }
+    const checks: { ranges: Range[]; name: string }[] = []
+    for (const e of sheet.validations) {
+      if (!e.ranges.length) continue
+      const name = `val${validationList.length + 1}`
+      const v = validationXml(name, e, fx, cellAddr(e.ranges[0].r0, e.ranges[0].c0), (t) => odsParagraphs(t))
+      if (!v) continue
+      validationList.push(v)
+      checks.push({ ranges: e.ranges, name })
+    }
+    const decorated = [...mapped, ...checks].flatMap((d) => d.ranges)
+    const decoRow = Math.min(1048575, Math.max(-1, ...decorated.map((g) => g.r1)))
+    const cellsLast = Math.min(16383, Math.max(lastCol, ...decorated.map((g) => g.c1)))
+    const mapsAt = (r: number, k: number) =>
+      mapped.length
+        ? mapped
+            .filter((m) => inside(m.ranges, r, k))
+            .map((m) => m.xml)
+            .join("")
+        : ""
+    const checkAt = (r: number, k: number) => checks.find((c) => inside(c.ranges, r, k))?.name
+
+    /** A row's cells: runs of the same empty cell joined, then the rest of the row. */
+    const rowCells = (r: number): { cells: string; any: boolean } => {
+      const cells: string[] = []
+      let any = false
+      const run = { attrs: "", n: 0 }
+      const flush = () => {
+        if (run.n)
+          cells.push(`<table:table-cell${run.attrs}${run.n > 1 ? ` table:number-columns-repeated="${run.n}"` : ""}/>`)
+        run.n = 0
+      }
+      for (let k = 0; k <= cellsLast; k++) {
+        const data = sheet.cells.get(r, k)
+        const note = notes.get(`${r},${k}`)
+        const isCovered = covered.has(`${r},${k}`)
+        const maps = mapsAt(r, k)
+        const check = checkAt(r, k)
+        const extra = check ? ` table:content-validation-name="${check}"` : ""
+        const style = withMaps(data?.style, maps, false)
+        if (
+          !data?.value &&
+          data?.value !== 0 &&
+          data?.value !== false &&
+          !data?.input &&
+          !note &&
+          !isCovered &&
+          !merges.some((m) => m.r0 === r && m.c0 === k)
+        ) {
+          const attrs = (style ? ` table:style-name="${style}"` : "") + extra
+          if (attrs) any = true
+          if (run.n && run.attrs === attrs) run.n++
+          else {
+            flush()
+            run.attrs = attrs
+            run.n = 1
+          }
+          continue
+        }
+        flush()
+        any = true
+        if (isCovered) {
+          cells.push(`<table:covered-table-cell${style ? ` table:style-name="${style}"` : ""}${extra}/>`)
+          continue
+        }
+        cells.push(
+          cellXml(
+            r,
+            k,
+            data?.value,
+            data?.input,
+            style,
+            data?.style,
+            maps,
+            extra,
+            note,
+            merges.find((m) => m.r0 === r && m.c0 === k),
+            linkAt(r, k),
+          ),
+        )
+      }
+      // A run of plain empty cells joins the rest of the row.
+      let rest = 16383 - cellsLast
+      if (run.n && !run.attrs) {
+        rest += run.n
+        run.n = 0
+      }
+      flush()
+      if (rest > 0) cells.push(`<table:table-cell table:number-columns-repeated="${rest}"/>`)
+      return { cells: cells.join(""), any }
+    }
+
     let pendingEmpty: { style: string; hidden: boolean; count: number } | null = null
     const flushEmpty = () => {
       if (!pendingEmpty) return
@@ -336,52 +490,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
       const height = sheet.rows.hasCustomSize(r) ? sheet.rows.storedSize(r) : defaultRow
       const rs = rowStyle(height, custom)
       const hidden = sheet.rows.isHidden(r)
-      const cells: string[] = []
-      let empty = 0
-      let any = false
-      const flushCells = () => {
-        if (empty) cells.push(`<table:table-cell${empty > 1 ? ` table:number-columns-repeated="${empty}"` : ""}/>`)
-        empty = 0
-      }
-      for (let k = 0; k <= lastCol; k++) {
-        const data = sheet.cells.get(r, k)
-        const note = notes.get(`${r},${k}`)
-        const isCovered = covered.has(`${r},${k}`)
-        const style = styleName(data?.style)
-        if (
-          !data?.value &&
-          data?.value !== 0 &&
-          data?.value !== false &&
-          !data?.input &&
-          !note &&
-          !style &&
-          !isCovered &&
-          !merges.some((m) => m.r0 === r && m.c0 === k)
-        ) {
-          empty++
-          continue
-        }
-        flushCells()
-        any = true
-        if (isCovered) {
-          cells.push(`<table:covered-table-cell${style ? ` table:style-name="${style}"` : ""}/>`)
-          continue
-        }
-        cells.push(
-          cellXml(
-            r,
-            k,
-            data?.value,
-            data?.input,
-            style,
-            data?.style,
-            note,
-            merges.find((m) => m.r0 === r && m.c0 === k),
-            linkAt(r, k),
-          ),
-        )
-      }
-      flushCells()
+      const { cells, any } = rowCells(r)
       if (!any) {
         const key = { style: rs, hidden, count: 1 }
         if (pendingEmpty && pendingEmpty.style === rs && pendingEmpty.hidden === hidden) pendingEmpty.count++
@@ -392,10 +501,35 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
         continue
       }
       flushEmpty()
-      xml += `<table:table-row table:style-name="${rs}"${hidden ? ` table:visibility="collapse"` : ""}>${cells.join("")}<table:table-cell table:number-columns-repeated="${16384 - lastCol - 1}"/></table:table-row>`
+      xml += `<table:table-row table:style-name="${rs}"${hidden ? ` table:visibility="collapse"` : ""}>${cells}</table:table-row>`
     }
     flushEmpty()
-    xml += `<table:table-row table:style-name="${rowStyle(defaultRow, false)}" table:number-rows-repeated="${1048576 - lastRow - 1}"><table:table-cell table:number-columns-repeated="16384"/></table:table-row>`
+    // Below the content, rows that only carry rules or validation: one repeated row per stretch alike.
+    const plainRow = rowStyle(defaultRow, false)
+    let from = lastRow + 1
+    if (decoRow >= from) {
+      const cuts = [
+        ...new Set(decorated.flatMap((g) => [g.r0, g.r1 + 1]).filter((v) => v > from && v <= decoRow)),
+        decoRow + 1,
+      ].sort((a, b) => a - b)
+      for (const cut of cuts) {
+        if (cut <= from) continue
+        const { cells, any } = rowCells(from)
+        const n = cut - from
+        xml += `<table:table-row table:style-name="${plainRow}"${n > 1 ? ` table:number-rows-repeated="${n}"` : ""}>${any ? cells : `<table:table-cell table:number-columns-repeated="16384"/>`}</table:table-row>`
+        from = cut
+      }
+    }
+    if (from < 1048576)
+      xml += `<table:table-row table:style-name="${plainRow}" table:number-rows-repeated="${1048576 - from}"><table:table-cell table:number-columns-repeated="16384"/></table:table-row>`
+    // LibreOffice's own rules (every kind), after the rows.
+    const formats = sheet.conditional
+      .filter((e) => e.ranges.length)
+      .map((e) =>
+        calcextFormat(e, fx, e.ranges.map(rangeAddr).join(" "), cellAddr(e.ranges[0].r0, e.ranges[0].c0), cfStyleName),
+      )
+      .filter((f): f is string => f !== null)
+    if (formats.length) xml += `<calcext:conditional-formats>${formats.join("")}</calcext:conditional-formats>`
     xml += `</table:table>`
     sheetsXml.push(xml)
 
@@ -406,12 +540,14 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
       input: string | undefined,
       style: string | null,
       styleId: number | undefined,
+      maps: string,
+      extra: string,
       note: ReturnType<typeof notes.get>,
       merge: Range | undefined,
       link: (typeof links)[number] | undefined,
     ): string {
       const fmt = styleId ? wb.styles.get(styleId).numberFormat : undefined
-      let attrs = style ? ` table:style-name="${style}"` : ""
+      let attrs = (style ? ` table:style-name="${style}"` : "") + extra
       if (merge)
         attrs += ` table:number-columns-spanned="${merge.c1 - merge.c0 + 1}" table:number-rows-spanned="${merge.r1 - merge.r0 + 1}"`
       if (input?.startsWith("=")) {
@@ -435,7 +571,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
         else attrs += ` office:value-type="float" office:value="${value}" calcext:value-type="float"`
         shown = displayText(value, fmt)
       } else if (typeof value === "boolean") {
-        attrs = attrs.replace(/^ table:style-name="[^"]*"|^/, ` table:style-name="${booleanStyle(styleId)}"`)
+        attrs = attrs.replace(/^ table:style-name="[^"]*"|^/, ` table:style-name="${withMaps(styleId, maps, true)}"`)
         attrs += ` office:value-type="boolean" office:boolean-value="${value}" calcext:value-type="boolean"`
         shown = value ? "TRUE" : "FALSE"
       } else if (typeof value === "string") {
@@ -483,8 +619,9 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
   const content =
     `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content ${NS} office:version="1.3">` +
     faceXml +
-    `<office:automatic-styles>${autoXml.join("")}${tableStyles.join("")}${booleanStyles.size ? `<number:boolean-style style:name="NB"><number:boolean/></number:boolean-style>` : ""}${[...dataStyles.values()].map((d) => d.xml).join("")}${cellStyleList.join("")}</office:automatic-styles>` +
+    `<office:automatic-styles>${autoXml.join("")}${tableStyles.join("")}${booleanStyles.size || wantsBoolean ? `<number:boolean-style style:name="NB"><number:boolean/></number:boolean-style>` : ""}${[...dataStyles.values()].map((d) => d.xml).join("")}${cellStyleList.join("")}</office:automatic-styles>` +
     `<office:body><office:spreadsheet><table:calculation-settings table:automatic-find-labels="false" table:use-regular-expressions="false" table:use-wildcards="true"/>` +
+    (validationList.length ? `<table:content-validations>${validationList.join("")}</table:content-validations>` : "") +
     sheetsXml.join("") +
     (namesXml ? `<table:named-expressions>${namesXml}</table:named-expressions>` : "") +
     `</office:spreadsheet></office:body></office:document-content>`
@@ -495,6 +632,8 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     `<office:styles><style:default-style style:family="table-cell"><style:text-properties style:font-name="${x(defaultFont.name)}" fo:font-size="${defaultFont.size}pt"/></style:default-style>` +
     `<number:number-style style:name="N0"><number:number number:min-integer-digits="1"/></number:number-style>` +
     `<style:style style:name="Default" style:family="table-cell" style:data-style-name="N0"><style:text-properties style:font-name="${x(defaultFont.name)}" fo:font-size="${defaultFont.size}pt"/></style:style>` +
+    cfDataStyles.join("") +
+    cfStyleList.join("") +
     `</office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:margin-top="0.75in" fo:margin-bottom="0.75in" fo:margin-left="0.7in" fo:margin-right="0.7in"/></style:page-layout></office:automatic-styles>` +
     `<office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles></office:document-styles>`
 
