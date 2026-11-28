@@ -13,8 +13,13 @@ export type XlsbTable = { name: string; columns: string[] }
 
 export type XlsbFormulaContext = {
   sheetNames: readonly string[]
-  /** BrtExternSheet's entries: [first sheet, last sheet], or null for another workbook's (or a deleted sheet). */
-  xti: readonly ([number, number] | null)[]
+  /**
+   * BrtExternSheet's entries: [first sheet, last sheet] of this workbook, another workbook's sheets (`book`, 1-based
+   * as the .xlsx numbers its external links), or null (a deleted sheet, an add-in).
+   */
+  xti: readonly ([number, number] | { book: number; first: number; last: number } | null)[]
+  /** The sheet names of each linked workbook, in link order. */
+  externalSheets?: readonly (readonly string[])[]
   /** The workbook's names in BrtName order (PtgName is 1-based into them). */
   names: readonly string[]
   /** Tables by their id. */
@@ -106,7 +111,17 @@ function readArea(c: Cursor, ctx: XlsbFormulaContext, relative: boolean): string
 function sheetPrefix(ctx: XlsbFormulaContext, ixti: number): string {
   if (ixti >= ctx.xti.length) throw new FormulaSkip(`Unknown sheet reference ${ixti}.`)
   const x = ctx.xti[ixti]
-  if (!x) throw new FormulaSkip("A reference to another workbook.")
+  if (!x) throw new FormulaSkip("A reference to an add-in or a deleted sheet.")
+  if (!Array.isArray(x)) {
+    // Another workbook's sheet, as an .xlsx keeps it: [1]Prices! or '[1]My Prices'!
+    const sheets = ctx.externalSheets?.[x.book - 1]
+    const a = sheets?.[x.first]
+    const b = sheets?.[x.last]
+    if (a === undefined || b === undefined) throw new FormulaSkip("A reference to another workbook's name.")
+    const name = x.first === x.last ? a : `${a}:${b}`
+    const plain = x.first === x.last ? quoteSheet(a) === a : quoteSheet(a) === a && quoteSheet(b) === b
+    return plain ? `[${x.book}]${name}!` : `'[${x.book}]${name.replace(/'/g, "''")}'!`
+  }
   const [first, last] = x
   const a = ctx.sheetNames[first]
   const b = ctx.sheetNames[last]

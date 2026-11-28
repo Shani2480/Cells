@@ -59,3 +59,30 @@ describe(".xlsb: tables, shared and array formulas, newer functions", () => {
     expect(sales.pageSetup).toEqual(xlsx.workbook.sheets[0].pageSetup)
   })
 })
+
+describe(".xlsb: rich text, conditional formats, validation, links to other workbooks", () => {
+  it("opens as Excel's .xlsx of the same workbook does", async () => {
+    const xlsb = await openXlsb(file("round2.xlsb"), "round2.xlsb")
+    const xlsx = await openXlsx(file("round2.xlsx"), "round2.xlsx")
+    const [b, a] = [xlsb.workbook.sheets[0], xlsx.workbook.sheets[0]]
+    expect(snapshot(xlsb.workbook, xlsb.views, 20, 20).sheets[0]).toEqual(
+      snapshot(xlsx.workbook, xlsx.views, 20, 20).sheets[0],
+    )
+    // Conditional formats: every kind of rule, with their differential formats.
+    expect(b.conditional.length).toBe(14)
+    expect(b.conditional).toEqual(a.conditional)
+    // Validation, with the list from another sheet (Excel 2010's x14 form).
+    expect(b.validations.length).toBe(8)
+    expect(b.validations).toEqual(a.validations)
+    // Rich text keeps its runs.
+    expect([...xlsb.source.rich]).toEqual([...xlsx.source.rich])
+    expect(xlsb.source.rich.size).toBe(3)
+    // A link to another workbook: its formulas, its cached values, the link itself.
+    expect(b.cells.get(0, 17)?.input).toBe(a.cells.get(0, 17)?.input)
+    expect(b.cells.get(0, 17)?.input).toBe("=[prices.xlsx]Prices!$A$1*2")
+    expect(b.cells.get(1, 17)?.value).toBe("Pears")
+    expect(xlsb.workbook.links.list).toEqual(xlsx.workbook.links.list)
+    expect(xlsb.workbook.links.list).toHaveLength(1)
+    expect(xlsb.warnings.join("\n")).not.toMatch(/conditional|validation|links to other workbooks/i)
+  })
+})

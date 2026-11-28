@@ -11,8 +11,7 @@ import { decodeXlsbFormula, type XlsbFormulaContext, type XlsbTable } from "./fo
  * Excel Binary Workbooks (.xlsb, [MS-XLSB]): the same package as an .xlsx with the workbook, sheets, styles, strings,
  * comments and tables kept as records instead of XML. Cells writes each of those parts out as the XML an .xlsx has
  * and opens the result as one, so everything the .xlsx reader knows applies. Charts, drawings and the theme are XML
- * in an .xlsb already and come along as they are. Parts with no XML here (pivot tables, query tables, external links,
- * connections) are left out, with a warning.
+ * in an .xlsb already and come along as they are. Parts Cells doesn't convert yet are left out, with a warning.
  */
 
 export class XlsbError extends Error {
@@ -66,10 +65,34 @@ function nullable(c: Cursor): string | null {
   return wide(c)
 }
 
-/** RichStr / a shared string: flags, the text (formatting runs and phonetic text are left out). */
-function richText(c: Cursor): string {
-  c.u8()
-  return wide(c)
+/** RichStr ([MS-XLSB] 2.5.121): the text and its formatting runs (StrRun: first character, font); phonetic text is left out. */
+function richText(c: Cursor): { text: string; runs: { at: number; font: number }[] } {
+  const flags = c.u8()
+  const text = wide(c)
+  const runs: { at: number; font: number }[] = []
+  if (flags & 0x01 && c.left >= 4) {
+    const n = c.u32()
+    for (let i = 0; i < n && c.left >= 4; i++) runs.push({ at: c.u16(), font: c.u16() })
+  }
+  return { text, runs }
+}
+
+type Rich = ReturnType<typeof richText>
+
+/** A string item's inside (`<si>`, `<is>`): plain `<t>`, or `<r>` runs with each run's font as its `<rPr>`. */
+function richXml(s: Rich, fonts: readonly string[]): string {
+  if (!s.runs.length) return tText(s.text)
+  const parts: string[] = []
+  const first = s.runs[0].at
+  if (first > 0) parts.push(`<r>${tText(s.text.slice(0, first))}</r>`)
+  s.runs.forEach((run, i) => {
+    const end = s.runs[i + 1]?.at ?? s.text.length
+    if (end <= run.at) return
+    const font = fonts[run.font]
+    const rPr = font ? `<rPr>${font.replace(/^<font>|<\/font>$/g, "").replace("<name ", "<rFont ")}</rPr>` : ""
+    parts.push(`<r>${rPr}${tText(s.text.slice(run.at, end))}</r>`)
+  })
+  return parts.join("")
 }
 
 const cellRef = (row: number, col: number) => `${columnName(col)}${row + 1}`
@@ -156,8 +179,153 @@ const UNDERLINE: Record<number, string> = {
   0x22: "doubleAccounting",
 }
 
-/** styles.bin as styles.xml. */
-function stylesXml(bytes: Uint8Array): string {
+/** A BrtColor as an .xlsx colour element. */
+const colorEl = (tag: string, c: Cursor) => `<${tag}${color(c)}/>`
+
+/** BrtDXF ([MS-XLSB] 2.4.360): a differential format's properties (XFProp) as a `<dxf>`. */
+function dxfXml(c: Cursor): string {
+  c.skip(4)
+  const count = c.u16()
+  const font: string[] = []
+  let fill = ""
+  let pattern: string | null = null
+  let fg = ""
+  let bg = ""
+  const border: Record<string, string> = {}
+  let numFmt = ""
+  let numFmtId = -1
+  let align = ""
+  let protection = ""
+  for (let i = 0; i < count && c.left >= 4; i++) {
+    const type = c.u16()
+    const size = c.u16()
+    const end = c.pos + size - 4
+    const d = new Cursor(c.data, c.pos)
+    const flag = (tag: string) => font.push(d.u8() ? `<${tag}/>` : `<${tag} val="0"/>`)
+    switch (type) {
+      case 0x00:
+        pattern = PATTERNS[d.u8()] ?? "none"
+        break
+      case 0x01:
+        fg = colorEl("fgColor", d)
+        break
+      case 0x02:
+        bg = colorEl("bgColor", d)
+        break
+      case 0x05:
+        font.push(colorEl("color", d))
+        break
+      case 0x06:
+      case 0x07:
+      case 0x08:
+      case 0x09:
+      case 0x0a:
+      case 0x0b:
+      case 0x0c: {
+        const col = colorEl("color", d)
+        const style = BORDER_STYLES[d.u16()] ?? "none"
+        const tag = ["top", "bottom", "left", "right", "diagonal", "vertical", "horizontal"][type - 0x06]
+        border[tag] = style === "none" ? `<${tag}/>` : `<${tag} style="${style}">${col}</${tag}>`
+        break
+      }
+      case 0x0f:
+        align += ` horizontal="${H_ALIGN[d.u8()] ?? "general"}"`
+        break
+      case 0x10:
+        align += ` vertical="${V_ALIGN[d.u8()] ?? "bottom"}"`
+        break
+      case 0x11:
+        align += ` textRotation="${d.u8()}"`
+        break
+      case 0x12:
+        align += ` indent="${d.u16()}"`
+        break
+      case 0x14:
+        align += ` wrapText="${d.u8() ? 1 : 0}"`
+        break
+      case 0x16:
+        align += ` shrinkToFit="${d.u8() ? 1 : 0}"`
+        break
+      case 0x18:
+        font.push(`<name val="${x(d.left >= 2 ? wideShort(d) : "")}"/>`)
+        break
+      case 0x19:
+        font.push(d.u16() >= 700 ? "<b/>" : `<b val="0"/>`)
+        break
+      case 0x1a: {
+        const u = d.u16()
+        font.push(u === 0 ? `<u val="none"/>` : u === 1 ? "<u/>" : `<u val="${UNDERLINE[u] ?? "single"}"/>`)
+        break
+      }
+      case 0x1b: {
+        const v = d.u16()
+        font.push(`<vertAlign val="${v === 1 ? "superscript" : v === 2 ? "subscript" : "baseline"}"/>`)
+        break
+      }
+      case 0x1c:
+        flag("i")
+        break
+      case 0x1d:
+        flag("strike")
+        break
+      case 0x1e:
+        flag("outline")
+        break
+      case 0x1f:
+        flag("shadow")
+        break
+      case 0x20:
+        flag("condense")
+        break
+      case 0x21:
+        flag("extend")
+        break
+      case 0x24:
+        font.push(`<sz val="${d.u32() / 20}"/>`)
+        break
+      case 0x26:
+        numFmt = wideShort(d)
+        break
+      case 0x29:
+        numFmtId = d.u16()
+        break
+      case 0x2b:
+        protection += ` locked="${d.u8() ? 1 : 0}"`
+        break
+      case 0x2c:
+        protection += ` hidden="${d.u8() ? 1 : 0}"`
+        break
+    }
+    c.pos = end
+  }
+  if (pattern !== null || fg || bg)
+    fill = `<fill><patternFill${pattern !== null && (pattern !== "solid" || (!fg && !bg)) ? ` patternType="${pattern}"` : ""}>${fg}${bg}</patternFill></fill>`
+  const sides = ["left", "right", "top", "bottom", "diagonal", "vertical", "horizontal"].filter((k) => border[k])
+  return (
+    "<dxf>" +
+    (font.length ? `<font>${font.join("")}</font>` : "") +
+    (numFmtId >= 0 || numFmt ? `<numFmt numFmtId="${Math.max(numFmtId, 0)}" formatCode="${x(numFmt)}"/>` : "") +
+    fill +
+    (align ? `<alignment${align}/>` : "") +
+    (sides.length ? `<border>${sides.map((k) => border[k]).join("")}</border>` : "") +
+    (protection ? `<protection${protection}/>` : "") +
+    "</dxf>"
+  )
+}
+
+/** A string with a 2-byte count of UTF-16 characters. */
+function wideShort(c: Cursor): string {
+  const n = c.u16()
+  let s = ""
+  for (let i = 0; i < n && c.left >= 2; i++) s += String.fromCharCode(c.u16())
+  return s
+}
+
+type Styles = { xml: string; fonts: string[] }
+
+/** styles.bin as styles.xml, and its fonts (for rich text runs). */
+function stylesXml(bytes: Uint8Array): Styles {
+  const dxfs: string[] = []
   const formats: string[] = []
   const fonts: string[] = []
   const fills: string[] = []
@@ -287,6 +455,9 @@ function stylesXml(bytes: Uint8Array): string {
         else if (inStyleXfs) styleXfs.push(xf)
         break
       }
+      case 0x1fb:
+        dxfs.push(dxfXml(c))
+        break
       case 0x30: {
         // BrtStyle
         const xf = c.u32()
@@ -303,7 +474,7 @@ function stylesXml(bytes: Uint8Array): string {
   }
   const list = (tag: string, items: string[]) =>
     items.length ? `<${tag} count="${items.length}">${items.join("")}</${tag}>` : ""
-  return (
+  const xml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
     list("numFmts", formats) +
     list("fonts", fonts) +
@@ -312,12 +483,13 @@ function stylesXml(bytes: Uint8Array): string {
     list("cellStyleXfs", styleXfs) +
     list("cellXfs", cellXfs) +
     list("cellStyles", cellStyles) +
+    list("dxfs", dxfs) +
     `</styleSheet>`
-  )
+  return { xml, fonts }
 }
 
-function sharedStrings(bytes: Uint8Array): string[] {
-  const out: string[] = []
+function sharedStrings(bytes: Uint8Array): Rich[] {
+  const out: Rich[] = []
   for (const rec of xlsbRecords(bytes)) if (rec.type === 0x13) out.push(richText(new Cursor(rec.data)))
   return out
 }
@@ -328,7 +500,11 @@ const tText = (s: string) => `<t${preserve(s)}>${x(s)}</t>`
 type Workbook = {
   sheets: { name: string; rel: string; state: number }[]
   names: { name: string; scope: number; hidden: boolean; func: boolean; rgce: Uint8Array; cce: number }[]
-  xti: ([number, number] | null)[]
+  xti: XlsbFormulaContext["xti"][number][]
+  /** The other workbooks' relationship ids, in the order formulas number them ([1], [2]…). */
+  externalRels: string[]
+  /** PivotTable caches: their ids and relationship ids. */
+  pivotCaches: { id: number; rel: string }[]
   activeTab: number
   firstTab: number
   date1904: boolean
@@ -341,13 +517,15 @@ function readWorkbook(bytes: Uint8Array): Workbook {
     sheets: [],
     names: [],
     xti: [],
+    externalRels: [],
+    pivotCaches: [],
     activeTab: 0,
     firstTab: 0,
     date1904: false,
     bookView: "",
     calc: "",
   }
-  const books: ("self" | "other")[] = []
+  const books: (number | "self" | "other")[] = []
   for (const rec of xlsbRecords(bytes)) {
     const c = new Cursor(rec.data)
     switch (rec.type) {
@@ -387,10 +565,19 @@ function readWorkbook(bytes: Uint8Array): Workbook {
       case 0x166: // BrtSupSame
         books.push("self")
         break
-      case 0x163: // BrtSupBookSrc: another workbook
+      case 0x163: // BrtSupBookSrc: another workbook, by its link part
+        wb.externalRels.push(wide(c))
+        books.push(wb.externalRels.length)
+        break
       case 0x29a: // BrtSupAddin
         books.push("other")
         break
+      case 0x182: {
+        // BrtPivotCacheID
+        const id = c.u32()
+        wb.pivotCaches.push({ id, rel: wide(c) })
+        break
+      }
       case 0x16a: {
         // BrtExternSheet
         const n = c.u32()
@@ -398,7 +585,16 @@ function readWorkbook(bytes: Uint8Array): Workbook {
           const book = c.u32()
           const first = c.u32() | 0
           const last = c.u32() | 0
-          wb.xti.push(books[book] === "other" || first < 0 ? null : [first, last])
+          const b = books[book]
+          wb.xti.push(
+            typeof b === "number"
+              ? first < 0
+                ? null
+                : { book: b, first, last }
+              : b === "other" || first < 0
+                ? null
+                : [first, last],
+          )
         }
         break
       }
@@ -514,7 +710,7 @@ function commentsXml(bytes: Uint8Array): string {
       case 0x27d:
         if (current)
           list.push(
-            `<comment ref="${current.ref}" authorId="${current.author}"><text>${tText(richText(c))}</text></comment>`,
+            `<comment ref="${current.ref}" authorId="${current.author}"><text>${tText(richText(c).text)}</text></comment>`,
           )
         current = null
         break
@@ -528,9 +724,123 @@ function commentsXml(bytes: Uint8Array): string {
 
 type SheetResult = { xml: string; skipped: Set<string>; formulasLost: number }
 
+const CF_OPERATORS = [
+  "",
+  "between",
+  "notBetween",
+  "equal",
+  "notEqual",
+  "greaterThan",
+  "lessThan",
+  "greaterThanOrEqual",
+  "lessThanOrEqual",
+]
+const DV_TYPES = ["none", "whole", "decimal", "list", "date", "time", "textLength", "custom"]
+const DV_OPERATORS = [
+  "between",
+  "notBetween",
+  "equal",
+  "notEqual",
+  "greaterThan",
+  "lessThan",
+  "greaterThanOrEqual",
+  "lessThanOrEqual",
+]
+const DV_ERRORS = ["stop", "warning", "information"]
+const IME_MODES = [
+  "noControl",
+  "off",
+  "on",
+  "disabled",
+  "hiragana",
+  "fullKatakana",
+  "halfKatakana",
+  "fullAlpha",
+  "halfAlpha",
+  "fullHangul",
+  "halfHangul",
+]
+/** CFTemp ([MS-XLSB] 2.5.20) for the rules whose kind the template gives. */
+const TIME_PERIODS: Record<number, string> = {
+  0x0f: "today",
+  0x10: "tomorrow",
+  0x11: "yesterday",
+  0x12: "last7Days",
+  0x13: "lastMonth",
+  0x14: "nextMonth",
+  0x15: "thisWeek",
+  0x16: "nextWeek",
+  0x17: "lastWeek",
+  0x18: "thisMonth",
+}
+const TEXT_RULES = [
+  ["containsText", "containsText"],
+  ["notContainsText", "notContains"],
+  ["beginsWith", "beginsWith"],
+  ["endsWith", "endsWith"],
+]
+const ICON_SET_NAMES = [
+  "3Arrows",
+  "3ArrowsGray",
+  "3Flags",
+  "3TrafficLights1",
+  "3TrafficLights2",
+  "3Signs",
+  "3Symbols",
+  "3Symbols2",
+  "4Arrows",
+  "4ArrowsGray",
+  "4RedToBlack",
+  "4Rating",
+  "4TrafficLights",
+  "5Arrows",
+  "5ArrowsGray",
+  "5Rating",
+  "5Quarters",
+]
+const CFVO_TYPES = ["", "num", "min", "max", "percent", "percentile", "formula", "autoMin", "autoMax"]
+
+/** UncheckedSqRfX: a count of ranges, then each range. */
+function sqrfx(c: Cursor) {
+  const n = c.u32()
+  const ranges: ReturnType<typeof rfx>[] = []
+  for (let i = 0; i < n && c.left >= 16; i++) ranges.push(rfx(c))
+  return { ranges, sqref: ranges.map((r) => rangeRef(r.r0, r.r1, r.c0, r.c1)).join(" ") }
+}
+
+/** BrtDVal's flags and messages as `<dataValidation>` attributes. */
+function dvAttrs(flags: number, [errorTitle, error, promptTitle, prompt]: (string | null)[]): string {
+  const type = DV_TYPES[flags & 0x0f] ?? "none"
+  const errorStyle = DV_ERRORS[(flags >> 4) & 0x07] ?? "stop"
+  const ime = IME_MODES[(flags >> 10) & 0xff] ?? "noControl"
+  const operator = DV_OPERATORS[(flags >>> 20) & 0x0f] ?? "between"
+  const opt = (name: string, v: string | null) => (v !== null ? ` ${name}="${x(v)}"` : "")
+  return (
+    (type !== "none" ? ` type="${type}"` : "") +
+    (errorStyle !== "stop" ? ` errorStyle="${errorStyle}"` : "") +
+    (ime !== "noControl" ? ` imeMode="${ime}"` : "") +
+    (operator !== "between" ? ` operator="${operator}"` : "") +
+    (flags & 0x100 ? ` allowBlank="1"` : "") +
+    (flags & 0x200 ? ` showDropDown="1"` : "") +
+    (flags & 0x40000 ? ` showInputMessage="1"` : "") +
+    (flags & 0x80000 ? ` showErrorMessage="1"` : "") +
+    opt("errorTitle", errorTitle) +
+    opt("error", error) +
+    opt("promptTitle", promptTitle) +
+    opt("prompt", prompt)
+  )
+}
+
+/** A number as an .xlsx attribute writes it. */
+const num = (v: number) => String(Number.isInteger(v) ? v : Number(v.toPrecision(15)))
+
 const PANES = ["bottomRight", "topRight", "bottomLeft", "topLeft"]
 
-function sheetXml(bytes: Uint8Array, ctx: Omit<XlsbFormulaContext, "row" | "col">): SheetResult {
+function sheetXml(
+  bytes: Uint8Array,
+  ctx: Omit<XlsbFormulaContext, "row" | "col">,
+  fonts: readonly string[] = [],
+): SheetResult {
   const recs = xlsbRecords(bytes)
   const skipped = new Set<string>()
   let formulasLost = 0
@@ -558,6 +868,43 @@ function sheetXml(bytes: Uint8Array, ctx: Omit<XlsbFormulaContext, "row" | "col"
     }
   }
 
+  /**
+   * A CFParsedFormula / DValFormula (the token count, the tokens, rgcb's size, rgcb), or with `frt` an FRT formula
+   * (the token count, rgcb's size, the tokens, rgcb). Null when Cells can't read it, undefined when there is none.
+   */
+  const parsed = (c: Cursor, row: number, col: number, frt = false): string | null | undefined => {
+    const cce = c.u32()
+    const cb = frt ? c.u32() : 0
+    const at = c.pos
+    let text: string | null | undefined
+    if (cce) {
+      try {
+        text = decodeXlsbFormula(new Cursor(c.data, at), cce, { ...ctx, row, col })
+      } catch (error) {
+        if (!(error instanceof FormulaSkip)) throw error
+        text = null
+      }
+    }
+    if (frt) c.pos = at + cce + cb
+    else {
+      c.pos = at + cce
+      c.skip(c.u32())
+    }
+    if (text === null) formulasLost++
+    return text
+  }
+  const conditional: string[] = []
+  let cf: { sqref: string; row: number; col: number; rules: string[] } | null = null
+  let rule: {
+    attrs: string
+    formulas: string[]
+    tag: string
+    tagAttrs: string
+    cfvos: string[]
+    colors: string[]
+  } | null = null
+  const validations: string[] = []
+  const validations14: string[] = []
   let sheetPr = ""
   let dimension = ""
   let view = ""
@@ -666,6 +1013,16 @@ function sheetXml(bytes: Uint8Array, ctx: Omit<XlsbFormulaContext, "row" | "col"
         type === "inlineStr" ? `<is>${tText(value)}</is>` : value !== "" || type === "str" ? `<v>${x(value)}</v>` : ""
       if (kind === 0x01 && !style) continue
       cells.push(`<c r="${ref}"${s}${type ? ` t="${type}"` : ""}>${f}${v}</c>`)
+      continue
+    }
+    if (t === 0x3e) {
+      // BrtCellRString: a rich string kept in the cell rather than the shared strings
+      const col = c.u32()
+      lastCol = col
+      const style = c.u32() & 0xffffff
+      cells.push(
+        `<c r="${cellRef(row, col)}"${style ? ` s="${style}"` : ""} t="inlineStr"><is>${richXml(richText(c), fonts)}</is></c>`,
+      )
       continue
     }
     switch (t) {
@@ -879,12 +1236,188 @@ function sheetXml(bytes: Uint8Array, ctx: Omit<XlsbFormulaContext, "row" | "col"
         autoFilter = `<autoFilter ref="${rangeRef(r.r0, r.r1, r.c0, r.c1)}"/>`
         break
       }
-      case 0x1cd:
-        skipped.add("conditional formatting")
+      case 0x1cd: {
+        // BrtBeginConditionalFormatting: the rule count, whether it's a PivotTable's, the ranges
+        c.skip(8)
+        const { ranges, sqref } = sqrfx(c)
+        cf = ranges.length ? { sqref, row: ranges[0].r0, col: ranges[0].c0, rules: [] } : null
         break
-      case 0x23d:
-        skipped.add("data validation")
+      }
+      case 0x1cf: {
+        // BrtBeginCFRule
+        if (!cf) break
+        const type = c.u32()
+        const template = c.u32()
+        const dxf = c.u32() | 0
+        const priority = c.u32()
+        const param = c.u32()
+        c.skip(8)
+        const flags = c.u16()
+        const sizes = [c.u32(), c.u32(), c.u32()]
+        const text = nullable(c)
+        const formulas: string[] = []
+        for (const size of sizes) {
+          if (!size) continue
+          const f = parsed(c, cf.row, cf.col)
+          if (f) formulas.push(f)
+        }
+        let a = ""
+        switch (type) {
+          case 1:
+            a = ` type="cellIs"`
+            break
+          case 2:
+            if (template === 0x07) a = ` type="uniqueValues"`
+            else if (template === 0x1b) a = ` type="duplicateValues"`
+            else if (template === 0x08) {
+              const [kind, op] = TEXT_RULES[param] ?? TEXT_RULES[0]
+              a = ` type="${kind}" operator="${op}" text="${x(text ?? "")}"`
+            } else if (template >= 0x09 && template <= 0x0c)
+              a = ` type="${["containsBlanks", "notContainsBlanks", "containsErrors", "notContainsErrors"][template - 0x09]}"`
+            else if (TIME_PERIODS[template]) a = ` type="timePeriod" timePeriod="${TIME_PERIODS[template]}"`
+            else if (template === 0x19 || template === 0x1a || template === 0x1d || template === 0x1e) {
+              a = ` type="aboveAverage"`
+              if (template === 0x1a || template === 0x1e) a += ` aboveAverage="0"`
+              if (template === 0x1d || template === 0x1e) a += ` equalAverage="1"`
+              if (param) a += ` stdDev="${param}"`
+            } else a = ` type="expression"`
+            break
+          case 3:
+            a = ` type="colorScale"`
+            break
+          case 4:
+            a = ` type="dataBar"`
+            break
+          case 5:
+            a = ` type="top10"${flags & 0x10 ? ` percent="1"` : ""}${flags & 0x08 ? ` bottom="1"` : ""} rank="${param}"`
+            break
+          case 6:
+            a = ` type="iconSet"`
+            break
+        }
+        if (dxf >= 0) a += ` dxfId="${dxf}"`
+        a += ` priority="${priority}"`
+        if (flags & 0x02) a += ` stopIfTrue="1"`
+        if (type === 1 && CF_OPERATORS[param]) a += ` operator="${CF_OPERATORS[param]}"`
+        rule = { attrs: a, formulas, tag: "", tagAttrs: "", cfvos: [], colors: [] }
         break
+      }
+      case 0x1d5:
+        // BrtBeginColorScale
+        if (rule) rule.tag = "colorScale"
+        break
+      case 0x1d3: {
+        // BrtBeginDatabar: shortest and longest bar (percent), whether the value shows
+        if (!rule) break
+        const min = c.u8()
+        const max = c.u8()
+        const show = c.u8()
+        rule.tag = "dataBar"
+        rule.tagAttrs =
+          (min !== 10 ? ` minLength="${min}"` : "") +
+          (max !== 90 ? ` maxLength="${max}"` : "") +
+          (show ? "" : ` showValue="0"`)
+        break
+      }
+      case 0x1d1: {
+        // BrtBeginIconSet: the set, then flags (icons only, reversed)
+        if (!rule) break
+        const set = c.u32()
+        const flags = c.u16()
+        rule.tag = "iconSet"
+        rule.tagAttrs =
+          ` iconSet="${ICON_SET_NAMES[set] ?? "3TrafficLights1"}"` +
+          (flags & 0x02 ? ` showValue="0"` : "") +
+          (flags & 0x04 ? ` reverse="1"` : "")
+        break
+      }
+      case 0x1d7: {
+        // BrtCFVO: the kind, a number, whether "greater than or equal", a formula
+        if (!rule || !cf) break
+        const kind = CFVO_TYPES[c.u32()] ?? "num"
+        const value = c.f64()
+        c.u32()
+        const gte = c.u32()
+        const size = c.u32()
+        let val = ""
+        if (size) {
+          const f = parsed(c, cf.row, cf.col)
+          if (f) val = ` val="${x(f)}"`
+        } else if (kind !== "min" && kind !== "max") val = ` val="${num(value)}"`
+        rule.cfvos.push(`<cfvo type="${kind}"${val}${rule.tag === "iconSet" && !gte ? ` gte="0"` : ""}/>`)
+        break
+      }
+      case 0x234:
+        // BrtColor inside a scale or bar
+        if (rule) rule.colors.push(colorEl("color", c))
+        break
+      case 0x1d0: {
+        // BrtEndCFRule
+        if (!rule || !cf) break
+        const body = rule.tag
+          ? `<${rule.tag}${rule.tagAttrs}>${rule.cfvos.join("")}${rule.colors.join("")}</${rule.tag}>`
+          : ""
+        cf.rules.push(
+          `<cfRule${rule.attrs}>${rule.formulas.map((f) => `<formula>${x(f)}</formula>`).join("")}${body}</cfRule>`,
+        )
+        rule = null
+        break
+      }
+      case 0x1ce:
+        // BrtEndConditionalFormatting
+        if (cf?.rules.length)
+          conditional.push(`<conditionalFormatting sqref="${cf.sqref}">${cf.rules.join("")}</conditionalFormatting>`)
+        cf = null
+        break
+      case 0x40: {
+        // BrtDVal: flags, the ranges, four messages, two formulas
+        const flags = c.u32()
+        const { ranges, sqref } = sqrfx(c)
+        if (!ranges.length) break
+        const strings = [nullable(c), nullable(c), nullable(c), nullable(c)]
+        const formulas: string[] = []
+        for (let k = 0; k < 2; k++) {
+          const f = parsed(c, ranges[0].r0, ranges[0].c0)
+          if (f) formulas.push(f)
+        }
+        validations.push(
+          `<dataValidation${dvAttrs(flags, strings)} sqref="${sqref}">${formulas.map((f, k) => `<formula${k + 1}>${x(f)}</formula${k + 1}>`).join("")}</dataValidation>`,
+        )
+        break
+      }
+      case 0x41d: {
+        // BrtDVal14 (Excel 2010): the ranges and formulas in its FRT header (formulas may name other sheets)
+        const head = c.u32()
+        if (head & 0x01) c.skip(c.u32() * 20)
+        let ranges: ReturnType<typeof rfx>[] = []
+        let sqref = ""
+        if (head & 0x02) {
+          const n = c.u32()
+          for (let k = 0; k < n; k++) {
+            c.u32()
+            const r = sqrfx(c)
+            ranges = [...ranges, ...r.ranges]
+            sqref = [sqref, r.sqref].filter(Boolean).join(" ")
+          }
+        }
+        const formulas: string[] = []
+        if (head & 0x04) {
+          const n = c.u32()
+          for (let k = 0; k < n; k++) {
+            c.u32()
+            const f = parsed(c, ranges[0]?.r0 ?? 0, ranges[0]?.c0 ?? 0, true)
+            if (f) formulas.push(f)
+          }
+        }
+        if (head & 0x08) nullable(c)
+        if (!ranges.length) break
+        const flags = c.u32()
+        const strings = [nullable(c), nullable(c), nullable(c), nullable(c)]
+        validations14.push(
+          `<x14:dataValidation${dvAttrs(flags, strings)}>${formulas.map((f, k) => `<x14:formula${k + 1}><xm:f>${x(f)}</xm:f></x14:formula${k + 1}>`).join("")}<xm:sqref>${sqref}</xm:sqref></x14:dataValidation>`,
+        )
+        break
+      }
       case 0x217:
         break
     }
@@ -901,6 +1434,10 @@ function sheetXml(bytes: Uint8Array, ctx: Omit<XlsbFormulaContext, "row" | "col"
     `<sheetData>${rows.join("")}</sheetData>` +
     autoFilter +
     (merges.length ? `<mergeCells count="${merges.length}">${merges.join("")}</mergeCells>` : "") +
+    conditional.join("") +
+    (validations.length
+      ? `<dataValidations count="${validations.length}">${validations.join("")}</dataValidations>`
+      : "") +
     (links.length ? `<hyperlinks>${links.join("")}</hyperlinks>` : "") +
     printOptions +
     margins +
@@ -910,8 +1447,79 @@ function sheetXml(bytes: Uint8Array, ctx: Omit<XlsbFormulaContext, "row" | "col"
     legacy +
     legacyHF +
     (tableParts.length ? `<tableParts count="${tableParts.length}">${tableParts.join("")}</tableParts>` : "") +
+    (validations14.length
+      ? `<extLst><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:dataValidations count="${validations14.length}" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">${validations14.join("")}</x14:dataValidations></ext></extLst>`
+      : "") +
     `</worksheet>`
   return { xml, skipped, formulasLost }
+}
+
+/** An external link part (BrtBeginSupBook …): the other workbook's sheet names and the values cached from it. */
+function externalLinkXml(bytes: Uint8Array): { xml: string; sheets: string[] } {
+  let rel = ""
+  const sheets: string[] = []
+  const data: string[] = []
+  let table: { id: number; rows: string[]; refreshError: boolean } | null = null
+  let row = -1
+  let cells: string[] = []
+  const flush = () => {
+    if (table && row >= 0 && cells.length) table.rows.push(`<row r="${row + 1}">${cells.join("")}</row>`)
+    cells = []
+  }
+  for (const rec of xlsbRecords(bytes)) {
+    const c = new Cursor(rec.data)
+    switch (rec.type) {
+      case 0x168:
+        // BrtBeginSupBook: the kind (0 another workbook), then the link's relationship id
+        if (c.u16() === 0) rel = wide(c)
+        break
+      case 0x167: {
+        // BrtSupTabs
+        const n = c.u32()
+        for (let i = 0; i < n && c.left >= 4; i++) sheets.push(wide(c))
+        break
+      }
+      case 0x16b:
+        // BrtExternTableStart: the sheet, whether the last refresh failed
+        table = { id: c.u32(), rows: [], refreshError: c.u8() !== 0 }
+        row = -1
+        break
+      case 0x16e:
+        flush()
+        row = c.u32()
+        break
+      case 0x16f:
+      case 0x170:
+      case 0x171:
+      case 0x172:
+      case 0x173: {
+        // BrtExternCellBlank, Real, Bool, Error, String
+        const col = c.u32()
+        const ref = cellRef(row, col)
+        if (rec.type === 0x16f) cells.push(`<cell r="${ref}"/>`)
+        else if (rec.type === 0x170) cells.push(`<cell r="${ref}"><v>${num(c.f64())}</v></cell>`)
+        else if (rec.type === 0x171) cells.push(`<cell r="${ref}" t="b"><v>${c.u8() ? 1 : 0}</v></cell>`)
+        else if (rec.type === 0x172) cells.push(`<cell r="${ref}" t="e"><v>${x(errorText(c.u8()))}</v></cell>`)
+        else cells.push(`<cell r="${ref}" t="str"><v>${x(wide(c))}</v></cell>`)
+        break
+      }
+      case 0x16c:
+        // BrtExternTableEnd
+        flush()
+        if (table)
+          data.push(
+            `<sheetData sheetId="${table.id}"${table.refreshError ? ` refreshError="1"` : ""}${table.rows.length ? `>${table.rows.join("")}</sheetData>` : "/>"}`,
+          )
+        table = null
+        break
+    }
+  }
+  const xml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<externalLink xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><externalBook xmlns:r="${REL}" r:id="${x(rel)}">` +
+    (sheets.length ? `<sheetNames>${sheets.map((n) => `<sheetName val="${x(n)}"/>`).join("")}</sheetNames>` : "") +
+    (data.length ? `<sheetDataSet>${data.join("")}</sheetDataSet>` : "") +
+    `</externalBook></externalLink>`
+  return { xml, sheets }
 }
 
 const decoder = new TextDecoder()
@@ -949,6 +1557,7 @@ const TYPES: Record<string, string> = {
   sharedStrings: `${MAIN}.sharedStrings+xml`,
   comments: `${MAIN}.comments+xml`,
   table: `${MAIN}.table+xml`,
+  externalLink: `${MAIN}.externalLink+xml`,
 }
 
 /** The .xlsb's bytes as an .xlsx package (and what couldn't come along). */
@@ -1004,6 +1613,11 @@ export async function xlsbToXlsx(
   const book = readWorkbook(wbBytes)
   const wbRels = rels(mainPart)
   const relById = new Map(wbRels.map((r) => [r.id, r]))
+  const styles: Styles = (() => {
+    const r = wbRels.find((r) => kind(r) === "styles")
+    const b = r && get(r.target)
+    return b ? stylesXml(b) : { xml: "", fonts: [] }
+  })()
   const strings = (() => {
     const r = wbRels.find((r) => kind(r) === "sharedStrings")
     const b = r && get(r.target)
@@ -1027,8 +1641,15 @@ export async function xlsbToXlsx(
     }
   }
 
+  // Other workbooks' links: their sheet names number the formulas' references to them.
+  const links = book.externalRels.map((id) => {
+    const r = relById.get(id)
+    const b = r && get(r.target)
+    return r && b ? { rel: r, ...externalLinkXml(b) } : null
+  })
   const ctxNames = book.names.map((n) => n.name)
   const ctx = {
+    externalSheets: links.map((l) => l?.sheets ?? []),
     sheetNames: book.sheets.map((s) => s.name),
     xti: book.xti,
     names: ctxNames,
@@ -1058,7 +1679,7 @@ export async function xlsbToXlsx(
     }
     const b = get(r.target)
     if (!b) continue
-    const result = sheetXml(b, ctx)
+    const result = sheetXml(b, ctx, styles.fonts)
     lost += result.formulasLost
     for (const what of result.skipped)
       warnings.push(`${s.name} has ${what}, which Cells doesn't open from .xlsb files yet.`)
@@ -1122,6 +1743,12 @@ export async function xlsbToXlsx(
       (book.date1904 ? `<workbookPr date1904="1"/>` : "") +
       (book.bookView ? `<bookViews>${book.bookView}</bookViews>` : "") +
       `<sheets>${sheetsXml.join("")}</sheets>` +
+      (links.some(Boolean)
+        ? `<externalReferences>${book.externalRels
+            .filter((_, i) => links[i])
+            .map((id) => `<externalReference r:id="${x(id)}"/>`)
+            .join("")}</externalReferences>`
+        : "") +
       (definedNames.length ? `<definedNames>${definedNames.join("")}</definedNames>` : "") +
       book.calc +
       `</workbook>`,
@@ -1137,22 +1764,27 @@ export async function xlsbToXlsx(
       const b = get(r.target)
       if (!b) continue
       const name = xmlName(r.target)
-      put(name, stylesXml(b), TYPES.styles)
+      put(name, styles.xml, TYPES.styles)
       wbOwn.push({ ...r, target: name })
     } else if (k === "sharedStrings") {
       const name = xmlName(r.target)
       put(
         name,
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">${strings.map((s) => `<si>${tText(s)}</si>`).join("")}</sst>`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">${strings.map((s) => `<si>${richXml(s, styles.fonts)}</si>`).join("")}</sst>`,
         TYPES.sharedStrings,
       )
       wbOwn.push({ ...r, target: name })
     } else if (/\.bin$/i.test(r.target) && k !== "vbaProject") {
       if (k === "pivotCacheDefinition")
         warnings.push("The workbook has PivotTables, which Cells doesn't open from .xlsb files yet.")
-      else if (k === "externalLink")
-        warnings.push("The workbook has links to other workbooks, which Cells doesn't open from .xlsb files yet.")
-      else if (k === "connections")
+      else if (k === "externalLink") {
+        const link = links.find((l) => l?.rel.id === r.id)
+        if (!link) continue
+        const name = xmlName(r.target)
+        put(name, link.xml, TYPES.externalLink)
+        put(relsOf(name), relsXml(name, rels(r.target)))
+        wbOwn.push({ ...r, target: name })
+      } else if (k === "connections")
         warnings.push("The workbook has data connections, which Cells doesn't open from .xlsb files yet.")
     } else wbOwn.push(r)
   }
