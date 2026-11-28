@@ -835,6 +835,28 @@ tablet, a real AI model, and Inkspire's side of the shared features.
 Decided: the spelling dictionaries download from jsDelivr (pinned versions, SHA-256 checked) (6); several workbooks
 on Android: a switcher built into the app (8).
 
+### Phase 10 — .ods/.xlsb round two, themes and equations (0.10.0) 🔄
+
+Chosen 2026-11-28. In this order, one commit per part; each part checked in Excel 365 (and LibreOffice for .ods).
+Decided 2026-11-28: .xlsb stays open-only (saves as .xlsx, as .xls do); .ods gets everything below; Ink Equation is
+included, on-device and opt-in.
+
+- ⬜ 1. .xlsb opens more: rich-text runs, conditional formats, data validation, PivotTables (caches and tables),
+  external links and connections (today a warning says they're dropped).
+- ⬜ 2. .ods round two, read and written, each checked in LibreOffice and Excel:
+  ⬜ a. conditional formats (cell rules, colour scales, data bars, icon sets) and validation (lists, input and error
+  messages); ⬜ b. pictures and shapes (images, text boxes, basic shapes, anchored to cells); ⬜ c. charts (the
+  embedded chart objects, mapped to Cells' chart types); ⬜ d. DataPilot tables as PivotTables.
+- ⬜ 3. Themes: ⬜ a. Effects: shapes use the theme's effect styles (effectRef), so the Effects gallery changes them;
+  ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
+  as Excel draws it; ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).
+- ⬜ 4. Equations: ⬜ a. a bundled math font (STIX Two Math), Normal Text, the equation's font size and alignment;
+  ⬜ b. Unicode and LaTeX input (Convert › Unicode / LaTeX, Office's AutoCorrect math); ⬜ c. editing the built-up
+  equation in place, the caret inside the structure (Professional/Linear switch); ⬜ d. Ink Equation: handwriting
+  recognized on the device by a model downloaded on request (opt-in in the setup and Settings; NPU/GPU where there
+  is one, CPU otherwise).
+- ⬜ 5. Version 0.10.0 with its release notes and hints for the new special features.
+
 ## 4. Verifying against Excel (all phases)
 
 - **Mechanism:** local, git-ignored tooling like Inkspire's Word renderer: copy files into the Office VM through the

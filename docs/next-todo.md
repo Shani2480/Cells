@@ -242,6 +242,16 @@ Chosen 2026-11-26; details and order in PLAN.md (Phase 9). The verify sweep goes
 - [ ] 7 Themes
 - [x] 8 Several workbooks at once
 
+## Phase 10 — .ods/.xlsb round two, themes and equations (0.10.0)
+
+Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
+
+- [ ] 1 .xlsb opens rich text, conditional formats, validation, PivotTables, external links, connections
+- [ ] 2 .ods: a conditional formats + validation, b pictures + shapes, c charts, d DataPilot
+- [ ] 3 Themes: a Effects, b data bar / colour scale colours, c chart lumMod colours, d CF Custom Format
+- [ ] 4 Equations: a math font, Normal Text, size, alignment; b Unicode/LaTeX; c in-place editing; d Ink Equation
+- [ ] 5 0.10.0 release notes and hints
+
 ## Later (from Phase 7)
 
 - ~~Spelling and Thesaurus: more languages as optional downloads (first-run setup / Settings), with the language
