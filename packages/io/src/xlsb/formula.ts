@@ -18,6 +18,8 @@ export type XlsbFormulaContext = {
    * as the .xlsx numbers its external links), or null (a deleted sheet, an add-in).
    */
   xti: readonly ([number, number] | { book: number; first: number; last: number } | null)[]
+  /** A PivotTable calculated field's field names (PtgSxName), by their index in the formula. */
+  pivotNames?: readonly string[]
   /** The sheet names of each linked workbook, in link order. */
   externalSheets?: readonly (readonly string[])[]
   /** The workbook's names in BrtName order (PtgName is 1-based into them). */
@@ -260,7 +262,12 @@ export function decodeXlsbFormula(c: Cursor, cce: number, ctx: XlsbFormulaContex
       case 0x18: {
         const eptg = c.u8()
         if (eptg === 0x19) stack.push(readList(c, ctx))
-        else throw new FormulaSkip(`Extended token 0x${eptg.toString(16)}.`)
+        else if (eptg === 0x1d) {
+          // PtgSxName: a PivotTable field in a calculated field's formula
+          const name = ctx.pivotNames?.[c.u32()]
+          if (name === undefined) throw new FormulaSkip("A PivotTable field Cells doesn't know.")
+          stack.push(/^[A-Za-z_\\][\w.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`)
+        } else throw new FormulaSkip(`Extended token 0x${eptg.toString(16)}.`)
         continue
       }
       case 0x19: {

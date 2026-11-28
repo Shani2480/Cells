@@ -1,11 +1,26 @@
-import { columnName } from "@cells/core"
-import { escapeXml, readZip, storedZip, type ZipEntry } from "@cells/ooxml"
+import { readZip, storedZip, type ZipEntry } from "@cells/ooxml"
 import { Cursor } from "../xls/biff"
 import { isCompoundFile } from "../xls/cfb"
 import { errorText, FormulaSkip } from "../xls/formula"
 import { rkValue } from "../xls/read"
 import { openXlsx, type OpenOptions, type XlsxRead } from "../xlsx/read"
 import { decodeXlsbFormula, type XlsbFormulaContext, type XlsbTable } from "./formula"
+import { pivotCacheXml, pivotRecordsXml, pivotTableXml } from "./pivot"
+import {
+  AutoFilterReader,
+  cellRef,
+  color,
+  nullable,
+  num,
+  rangeRef,
+  rfx,
+  wide,
+  x,
+  XlsbError,
+  xlsbRecords,
+} from "./records"
+
+export { XlsbError, xlsbRecords } from "./records"
 
 /**
  * Excel Binary Workbooks (.xlsb, [MS-XLSB]): the same package as an .xlsx with the workbook, sheets, styles, strings,
@@ -13,57 +28,6 @@ import { decodeXlsbFormula, type XlsbFormulaContext, type XlsbTable } from "./fo
  * and opens the result as one, so everything the .xlsx reader knows applies. Charts, drawings and the theme are XML
  * in an .xlsb already and come along as they are. Parts Cells doesn't convert yet are left out, with a warning.
  */
-
-export class XlsbError extends Error {
-  constructor(
-    message: string,
-    readonly kind: "encrypted" | "damaged",
-  ) {
-    super(message)
-    this.name = "XlsbError"
-  }
-}
-
-type Rec = { type: number; data: Uint8Array }
-
-/** A part's records: a 1–2 byte type and a 1–4 byte size, 7 bits a byte ([MS-XLSB] 2.1.4). */
-export function xlsbRecords(bytes: Uint8Array): Rec[] {
-  const out: Rec[] = []
-  let i = 0
-  while (i < bytes.length) {
-    let type = bytes[i++]
-    if (type & 0x80) type = (type & 0x7f) | ((bytes[i++] & 0x7f) << 7)
-    let size = 0
-    for (let k = 0, shift = 0; k < 4; k++, shift += 7) {
-      const b = bytes[i++]
-      size += (b & 0x7f) * 2 ** shift
-      if (!(b & 0x80)) break
-    }
-    if (i + size > bytes.length) throw new XlsbError("A record runs past the end of its part.", "damaged")
-    out.push({ type, data: bytes.subarray(i, i + size) })
-    i += size
-  }
-  return out
-}
-
-/** XLWideString: a 4-byte count of UTF-16 characters. */
-function wide(c: Cursor): string {
-  const n = c.u32()
-  let s = ""
-  for (let i = 0; i < n && c.left >= 2; i++) s += String.fromCharCode(c.u16())
-  return s
-}
-
-/** XLNullableWideString: 0xFFFFFFFF for none. */
-function nullable(c: Cursor): string | null {
-  if (c.left >= 4 && c.data[c.pos] === 0xff && c.data[c.pos + 1] === 0xff && c.data[c.pos + 2] === 0xff) {
-    if (c.data[c.pos + 3] === 0xff) {
-      c.skip(4)
-      return null
-    }
-  }
-  return wide(c)
-}
 
 /** RichStr ([MS-XLSB] 2.5.121): the text and its formatting runs (StrRun: first character, font); phonetic text is left out. */
 function richText(c: Cursor): { text: string; runs: { at: number; font: number }[] } {
@@ -93,44 +57,6 @@ function richXml(s: Rich, fonts: readonly string[]): string {
     parts.push(`<r>${rPr}${tText(s.text.slice(run.at, end))}</r>`)
   })
   return parts.join("")
-}
-
-const cellRef = (row: number, col: number) => `${columnName(col)}${row + 1}`
-const rangeRef = (r0: number, r1: number, c0: number, c1: number) =>
-  r0 === r1 && c0 === c1 ? cellRef(r0, c0) : `${cellRef(r0, c0)}:${cellRef(r1, c1)}`
-
-function rfx(c: Cursor) {
-  const r0 = c.u32()
-  const r1 = c.u32()
-  const c0 = c.u32()
-  const c1 = c.u32()
-  return { r0, r1, c0, c1 }
-}
-
-const x = (s: string) => escapeXml(s)
-
-/** BrtColor ([MS-XLSB] 2.5.24) as an .xlsx colour element's attributes. */
-function color(c: Cursor): string {
-  const flags = c.u8()
-  const index = c.u8()
-  const tint = c.i16()
-  const r = c.u8()
-  const g = c.u8()
-  const b = c.u8()
-  const a = c.u8()
-  const kind = flags >> 1
-  const tintAttr = tint ? ` tint="${Math.round((tint / 32767) * 1e6) / 1e6}"` : ""
-  const hex = (n: number) => n.toString(16).padStart(2, "0").toUpperCase()
-  switch (kind) {
-    case 0:
-      return ` auto="1"`
-    case 1:
-      return ` indexed="${index}"${tintAttr}`
-    case 3:
-      return ` theme="${index}"${tintAttr}`
-    default:
-      return ` rgb="${hex(a)}${hex(r)}${hex(g)}${hex(b)}"${tintAttr}`
-  }
 }
 
 const PATTERNS = [
@@ -633,8 +559,13 @@ function readTable(bytes: Uint8Array): Table | null {
   const cols: string[] = []
   let style = ""
   let filter = ""
+  const af = new AutoFilterReader()
   for (const rec of xlsbRecords(bytes)) {
     const c = new Cursor(rec.data)
+    if (af.feed(rec.type, c)) {
+      if (!af.active) filter = af.xml
+      continue
+    }
     switch (rec.type) {
       case 0x157: {
         // BrtBeginList
@@ -666,12 +597,6 @@ function readTable(bytes: Uint8Array): Table | null {
         table?.columns.push(caption)
         const fn = TOTALS[total] && total ? ` totalsRowFunction="${TOTALS[total]}"` : ""
         cols.push(`<tableColumn id="${id}" name="${x(caption)}"${label ? ` totalsRowLabel="${x(label)}"` : ""}${fn}/>`)
-        break
-      }
-      case 0xa1: {
-        // BrtBeginAFilter
-        const r = rfx(c)
-        filter = `<autoFilter ref="${rangeRef(r.r0, r.r1, r.c0, r.c1)}"/>`
         break
       }
       case 0x201: {
@@ -831,9 +756,6 @@ function dvAttrs(flags: number, [errorTitle, error, promptTitle, prompt]: (strin
   )
 }
 
-/** A number as an .xlsx attribute writes it. */
-const num = (v: number) => String(Number.isInteger(v) ? v : Number(v.toPrecision(15)))
-
 const PANES = ["bottomRight", "topRight", "bottomLeft", "topLeft"]
 
 function sheetXml(
@@ -905,6 +827,7 @@ function sheetXml(
   } | null = null
   const validations: string[] = []
   const validations14: string[] = []
+  const af = new AutoFilterReader()
   let sheetPr = ""
   let dimension = ""
   let view = ""
@@ -1013,6 +936,10 @@ function sheetXml(
         type === "inlineStr" ? `<is>${tText(value)}</is>` : value !== "" || type === "str" ? `<v>${x(value)}</v>` : ""
       if (kind === 0x01 && !style) continue
       cells.push(`<c r="${ref}"${s}${type ? ` t="${type}"` : ""}>${f}${v}</c>`)
+      continue
+    }
+    if (af.feed(t, c)) {
+      if (!af.active) autoFilter = af.xml
       continue
     }
     if (t === 0x3e) {
@@ -1231,11 +1158,6 @@ function sheetXml(
       case 0x295:
         tableParts.push(`<tablePart r:id="${x(wide(c))}"/>`)
         break
-      case 0xa1: {
-        const r = rfx(c)
-        autoFilter = `<autoFilter ref="${rangeRef(r.r0, r.r1, r.c0, r.c1)}"/>`
-        break
-      }
       case 0x1cd: {
         // BrtBeginConditionalFormatting: the rule count, whether it's a PivotTable's, the ranges
         c.skip(8)
@@ -1558,6 +1480,9 @@ const TYPES: Record<string, string> = {
   comments: `${MAIN}.comments+xml`,
   table: `${MAIN}.table+xml`,
   externalLink: `${MAIN}.externalLink+xml`,
+  pivotTable: `${MAIN}.pivotTable+xml`,
+  pivotCacheDefinition: `${MAIN}.pivotCacheDefinition+xml`,
+  pivotCacheRecords: `${MAIN}.pivotCacheRecords+xml`,
 }
 
 /** The .xlsb's bytes as an .xlsx package (and what couldn't come along). */
@@ -1706,6 +1631,19 @@ export async function xlsbToXlsx(
         const tname = xmlName(t.target)
         put(tname, table.xml, TYPES.table)
         own.push({ ...t, target: tname })
+      } else if (k === "pivotTable") {
+        const pb = get(t.target)
+        if (!pb) continue
+        const pname = xmlName(t.target)
+        put(pname, pivotTableXml(pb), TYPES.pivotTable)
+        put(
+          relsOf(pname),
+          relsXml(
+            pname,
+            rels(t.target).map((pr) => (pr.external ? pr : { ...pr, target: xmlName(pr.target) })),
+          ),
+        )
+        own.push({ ...t, target: pname })
       } else if (/\.bin$/i.test(t.target) && k !== "printerSettings") {
         if (k !== "xlBinaryIndex")
           warnings.push(`${s.name} has a ${k} part, which Cells doesn't open from .xlsb files.`)
@@ -1751,6 +1689,9 @@ export async function xlsbToXlsx(
         : "") +
       (definedNames.length ? `<definedNames>${definedNames.join("")}</definedNames>` : "") +
       book.calc +
+      (book.pivotCaches.length
+        ? `<pivotCaches>${book.pivotCaches.map((pc) => `<pivotCache cacheId="${pc.id}" r:id="${x(pc.rel)}"/>`).join("")}</pivotCaches>`
+        : "") +
       `</workbook>`,
     macros ? TYPES.workbookMacro : TYPES.workbook,
   )
@@ -1775,9 +1716,25 @@ export async function xlsbToXlsx(
       )
       wbOwn.push({ ...r, target: name })
     } else if (/\.bin$/i.test(r.target) && k !== "vbaProject") {
-      if (k === "pivotCacheDefinition")
-        warnings.push("The workbook has PivotTables, which Cells doesn't open from .xlsb files yet.")
-      else if (k === "externalLink") {
+      if (k === "pivotCacheDefinition") {
+        const b = get(r.target)
+        if (!b) continue
+        const cache = pivotCacheXml(b, ctx, warnings)
+        const name = xmlName(r.target)
+        put(name, cache.xml, TYPES.pivotCacheDefinition)
+        const own: Rel[] = []
+        for (const cr of rels(r.target)) {
+          const rb = kind(cr) === "pivotCacheRecords" ? get(cr.target) : undefined
+          if (!rb) continue
+          const rname = xmlName(cr.target)
+          const records = pivotRecordsXml(rb, cache, warnings)
+          if (!records) continue
+          put(rname, records, TYPES.pivotCacheRecords)
+          own.push({ ...cr, target: rname })
+        }
+        put(relsOf(name), relsXml(name, own))
+        wbOwn.push({ ...r, target: name })
+      } else if (k === "externalLink") {
         const link = links.find((l) => l?.rel.id === r.id)
         if (!link) continue
         const name = xmlName(r.target)

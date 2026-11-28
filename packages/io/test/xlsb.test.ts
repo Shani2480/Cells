@@ -86,3 +86,25 @@ describe(".xlsb: rich text, conditional formats, validation, links to other work
     expect(xlsb.warnings.join("\n")).not.toMatch(/conditional|validation|links to other workbooks/i)
   })
 })
+
+describe(".xlsb: PivotTables", () => {
+  it.each(["round2", "pivot2", "pivot3"])(
+    "%s opens with the PivotTables of Excel's .xlsx of the same workbook (cache, layout, filters, groups, calculated fields)",
+    async (name) => {
+      const xlsb = await openXlsb(file(`${name}.xlsb`), `${name}.xlsb`)
+      const xlsx = await openXlsx(file(`${name}.xlsx`), `${name}.xlsx`)
+      expect(xlsb.workbook.pivotCaches.length).toBeGreaterThan(0)
+      expect(xlsb.workbook.pivotCaches).toEqual(xlsx.workbook.pivotCaches)
+      const pivots = (wb: typeof xlsb.workbook) => wb.sheets.map((s) => s.pivots)
+      expect(pivots(xlsb.workbook)).toEqual(pivots(xlsx.workbook))
+      expect(pivots(xlsb.workbook).flat().length).toBeGreaterThan(0)
+      // The tables' cells, as Cells lays them out from the cache.
+      for (const [i, s] of xlsb.workbook.sheets.entries())
+        if (s.pivots.length)
+          expect(snapshot(xlsb.workbook, xlsb.views, 10, 40).sheets[i].cells).toEqual(
+            snapshot(xlsx.workbook, xlsx.views, 10, 40).sheets[i].cells,
+          )
+      expect(xlsb.warnings.join("\n")).not.toMatch(/PivotTable/)
+    },
+  )
+})
