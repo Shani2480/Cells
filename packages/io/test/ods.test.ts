@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest"
 import {
   colorCss,
   DEFAULT_VALIDATION,
+  isChart,
+  type SheetChart,
   Workbook,
   type DrawingObject,
   type ShapeColor,
   type SheetObject,
   type Theme,
 } from "@cells/core"
+import type { ChartSpec } from "@cells/chart"
 import { readZip } from "@cells/ooxml"
 import { openXlsx } from "../src/xlsx/read"
 import { openOds } from "../src/ods/read"
@@ -288,6 +291,136 @@ describe(".ods pictures and shapes", () => {
     expect(content).toMatch(/<table:table-row[^>]*><table:table-cell><draw:custom-shape [^>]*draw:name="Rectangle 1"/)
     expect(zip.filter((e) => e.normalizedName.startsWith("Pictures/"))).toHaveLength(2)
     expect(text("META-INF/manifest.xml")).toContain('manifest:full-path="Pictures/')
+  })
+})
+
+describe(".ods charts", () => {
+  /** A chart as Cells draws it: its kind and options, its ranges, and its own colours. */
+  const brief = (c: SheetChart) => {
+    const s = c.spec as unknown as ChartSpec
+    return {
+      name: c.name,
+      type: s.type,
+      grouping: s.grouping,
+      threeD: s.threeD,
+      markers: s.markers,
+      smooth: s.smooth,
+      title: s.title.show ? s.title.text : null,
+      axisTitles: s.axisTitles && [
+        s.axisTitles.category.show && s.axisTitles.category.text,
+        s.axisTitles.value.show && s.axisTitles.value.text,
+      ],
+      gridlines: s.type === "pie" || s.type === "doughnut" ? null : s.gridlines,
+      legend: s.legend,
+      valueAxis: s.valueAxis,
+      gap: s.type === "column" || s.type === "bar" ? [s.gapWidth, s.overlap] : null,
+      hole: s.type === "doughnut" ? s.holeSize : null,
+      series: s.series.map((x) => [x.type ?? s.type, Boolean(x.secondary)]),
+      colors: Object.fromEntries(Object.entries(s.format).filter(([k]) => k.startsWith("series:"))),
+      refs: c.refs,
+    }
+  }
+  const charts = (wb: Workbook) => wb.sheets[1].objects.filter(isChart)
+  /** (The .xlsx reader keeps neither a series' own data labels nor a bubble chart's sizes: those are checked apart.) */
+  const withoutBubbles = (b: ReturnType<typeof brief>) =>
+    b.refs ? { ...b, refs: { ...b.refs, series: b.refs.series.map(({ bubbles: _b, ...r }) => r) } } : b
+
+  it("reads LibreOffice's and Excel's charts as the same workbook in .xlsx draws them", async () => {
+    const xlsx = charts((await openXlsx(file("charts.xlsx"), "charts.xlsx")).workbook).map(brief)
+    expect(xlsx).toHaveLength(15)
+    for (const name of ["charts-libreoffice.ods", "charts-excel.ods"]) {
+      const read = await openOds(file(name), name)
+      expect(read.warnings).toEqual([])
+      const ods = charts(read.workbook).map(brief).map(withoutBubbles)
+      // Excel keeps its scatter chart's numbers in the chart itself; LibreOffice reads Excel's x-less scatter series as y values.
+      const comparable = (list: ReturnType<typeof brief>[]) => list.filter((b) => b.name !== "Chart 8")
+      expect(comparable(ods), name).toEqual(comparable(xlsx))
+    }
+  })
+
+  it("reads data labels, bubble sizes, slice colours and a chart's own numbers", async () => {
+    for (const name of ["charts-libreoffice.ods", "charts-excel.ods"]) {
+      const list = charts((await openOds(file(name), name)).workbook)
+      const spec = (n: string) => list.find((c) => c.name === n)!.spec as unknown as ChartSpec
+      expect(spec("Chart 3").dataLabels, name).toBe("outsideEnd")
+      expect(spec("Chart 3").labelContent?.value, name).toBe(true)
+      expect(spec("Chart 5").dataLabels, name).toBe("bestFit")
+      expect(spec("Chart 5").labelContent?.percent, name).toBe(true)
+      expect(list.find((c) => c.name === "Chart 9")!.refs!.series[0].bubbles, name).toBe("Data!$H$2:$H$6")
+      // Excel's slices, a shade darker than the palette, are the palette's own.
+      expect(spec("Chart 5").format, name).toEqual({})
+    }
+    const excel = charts((await openOds(file("charts-excel.ods"), "charts-excel.ods")).workbook)
+    const scatter = excel.find((c) => c.name === "Chart 8")!
+    expect(scatter.refs).toBeNull()
+    expect((scatter.spec as unknown as ChartSpec).series.map((s) => s.values)).toEqual([
+      [1, 2, 3, 4, 5],
+      [3, 5, 4, 8, 7],
+    ])
+  })
+
+  it("writes charts LibreOffice and Excel open, and reads them back", async () => {
+    const xlsx = (await openXlsx(file("charts.xlsx"), "charts.xlsx")).workbook
+    const bytes = await saveOds(xlsx)
+    const back = await openOds(bytes, "charts.ods")
+    expect(back.warnings).toEqual([])
+    expect(charts(back.workbook).map(brief)).toEqual(charts(xlsx).map(brief))
+    // Through LibreOffice's file, bubble sizes and all.
+    const lo = (await openOds(file("charts-libreoffice.ods"), "charts-libreoffice.ods")).workbook
+    const again = await openOds(await saveOds(lo), "again.ods")
+    expect(charts(again.workbook).map(brief)).toEqual(charts(lo).map(brief))
+
+    const zip = await readZip(bytes)
+    const text = (name: string) => new TextDecoder().decode(zip.find((e) => e.normalizedName === name)!.data)
+    const manifest = text("META-INF/manifest.xml")
+    expect(manifest).toContain(
+      'manifest:full-path="Object 15/" manifest:media-type="application/vnd.oasis.opendocument.chart"',
+    )
+    expect(manifest).toContain('manifest:full-path="Object 15/content.xml"')
+    expect(text("content.xml")).toMatch(
+      /<draw:frame [^>]*draw:name="Chart 1"[^>]*><draw:object [^>]*xlink:href="\.\/Object 1"/,
+    )
+    const chart = text("Object 9/content.xml")
+    // LibreOffice reads a chart from its own table when any range points there, and draws x values only with the
+    // plot area's ranges.
+    expect(chart).not.toMatch(/(range-address|label-cell-address)="local-table/)
+    expect(chart).toMatch(
+      /<chart:plot-area [^>]*table:cell-range-address="Data\.\$F\$2:Data\.\$F\$6 Data\.\$G\$2:Data\.\$G\$6"/,
+    )
+    // A doughnut's series is a pie's to LibreOffice; a radar's lines unfilled, or Excel fills it.
+    expect(text("Object 6/content.xml")).toMatch(/<chart:series [^>]*chart:class="chart:circle"/)
+    expect(text("Object 10/content.xml")).not.toMatch(
+      /<style:style style:name="ch1"[^>]*><style:chart-properties[^>]*\/><style:graphic-properties draw:fill="solid"/,
+    )
+  })
+
+  it("keeps a chart's numbers when it has no ranges, and leaves out kinds an .ods can't hold", async () => {
+    const wb = new Workbook()
+    const sheet = wb.sheets[0]
+    const anchor = { from: { row: 1, col: 1, x: 0, y: 0 }, to: { row: 15, col: 8, x: 0, y: 0 } }
+    const spec = (type: ChartSpec["type"]) =>
+      ({
+        type,
+        categories: ["North", "South", "East"],
+        series: [
+          { name: "Q1", values: [3, 5, 2] },
+          { name: "Q2", values: [4, 1, 6] },
+        ],
+      }) as unknown as Record<string, unknown>
+    sheet.objects = [
+      { id: 1, name: "Typed", anchor, spec: spec("column"), refs: null },
+      { id: 2, name: "Squares", anchor, spec: spec("treemap"), refs: null },
+    ]
+    const back = await openOds(await saveOds(wb), "typed.ods")
+    const list = back.workbook.sheets[0].objects.filter(isChart)
+    expect(list.map((c) => c.name)).toEqual(["Typed"])
+    const read = list[0].spec as unknown as ChartSpec
+    expect(list[0].refs).toBeNull()
+    expect(read.categories).toEqual(["North", "South", "East"])
+    expect(read.series.map((s) => [s.name, s.values])).toEqual([
+      ["Q1", [3, 5, 2]],
+      ["Q2", [4, 1, 6]],
+    ])
   })
 })
 

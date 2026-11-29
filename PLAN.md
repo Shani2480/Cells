@@ -726,7 +726,7 @@ Name Box lists, live Flash Fill, .xlsb and .ods).
     writes opened in LibreOffice and in Excel and compared cell by cell. Open/Save types, desktop file
     associations and Android's Open with list both.
     Limits: .xlsb files are opened, not saved (Phase 10 added rich text, conditional formats, validation,
-    PivotTables, external links and connections). .ods charts and DataPilot tables don't open (a warning says
+    PivotTables, external links and connections). .ods DataPilot tables don't open (a warning says
     so) and aren't saved; tables save as plain ranges with their
     structured references written as the cells they stand for (as Excel does); a spilled-range reference (A1#)
     saves as its value. LibreOffice sizes columns and fitted rows with its own fonts, so they can differ by a few
@@ -870,8 +870,20 @@ included, on-device and opt-in.
   not ½, 1 and 1½) and reads custom dashes; a turned shape sits in the cell of the corner it turns about. Limits:
   theme colours are saved as plain colours; connectors aren't glued to shapes; a group's own turn isn't saved; Excel
   shows hidden objects of any .ods (its own too), turns presets into outlines and opens objects as "move with
-  cells"; LibreOffice opens Excel's open arrowhead as a triangle; charts, slicers and timelines aren't saved to .ods (2c). ⬜ c. charts (the
-  embedded chart objects, mapped to Cells' chart types); ⬜ d. DataPilot tables as PivotTables.
+  cells"; LibreOffice opens Excel's open arrowhead as a triangle; slicers and timelines aren't saved to .ods.
+  ✅ c. charts: an .ods chart (its own document in the file, "Object 1/") opens as Cells' chart with its ranges
+  ("Data.$B$2:.$B$7" → Data!$B$2:$B$7) — column, bar, line, area, pie, doughnut, scatter, bubble, radar, stock,
+  surface; stacked and 100%, 3-D, combo series and the secondary axis, titles, axis titles, gridlines, legend, data
+  labels, scale, gap and overlap, hole size, series and slice colours. Saved the same way, with a table of the
+  numbers it shows (all of a chart with no ranges, such as a PivotChart's). Checked with 15 charts: LibreOffice's and
+  Excel's .ods read as the .xlsx they were made from; LibreOffice and Excel 365 open Cells' .ods with every chart
+  of the right kind, drawn as Excel draws the .xlsx; LibreOffice's re-save reads back the same. Found on the way:
+  LibreOffice reads a chart from its own table as soon as one range points there, draws x values only with the
+  plot area's ranges, and takes a doughnut's series as a pie's; Excel fills a radar whose series has a fill.
+  Limits: treemap, sunburst, histogram, box and whisker, waterfall, funnel and map charts aren't saved to .ods; a
+  PivotChart saves as a chart of its numbers; theme colours, number formats on axes, trendlines, error bars and
+  part fonts aren't kept; Excel lists a single-series chart's points in the legend when one has its own colour
+  (its own .ods too). ⬜ d. DataPilot tables as PivotTables.
 - ⬜ 3. Themes: ⬜ a. Effects: shapes use the theme's effect styles (effectRef), so the Effects gallery changes them;
   ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
   as Excel draws it; ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).

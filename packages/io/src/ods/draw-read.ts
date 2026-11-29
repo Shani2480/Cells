@@ -1,4 +1,5 @@
 import {
+  isChart,
   dataUrl,
   dataUrlBytes,
   parseSvgPath,
@@ -17,6 +18,8 @@ import {
   type SheetGroup,
   type SheetPicture,
   type SheetShape,
+  type SheetChart,
+  type SheetObject,
   type TextParagraph,
   type TextRun,
 } from "@cells/core"
@@ -24,6 +27,7 @@ import { at, kids, type XNode } from "../xlsx/dom"
 import { enhancedPaths } from "./enhanced"
 import { imageSize } from "./image-size"
 import { NS, points, propsOf, type Props } from "./odf"
+import type { OdsChartRead } from "./chart-read"
 import { adjustNames, LO_PRESETS } from "./presets"
 
 /**
@@ -63,7 +67,7 @@ const round = (v: number) => Math.round(v * 100) / 100
 const len = (v: string | undefined) => (points(v) ?? 0) * PX
 
 type Box = { x: number; y: number; w: number; h: number }
-type Read = { object: DrawingObject; box: Box }
+type Read = { object: DrawingObject | SheetChart; box: Box }
 
 const DRAWN = new Set([
   "custom-shape",
@@ -91,13 +95,15 @@ export function readDrawings(
   files: Map<string, Uint8Array>,
   source: string,
   warnings: Set<string>,
-): DrawingObject[] {
+  /** A chart document in the file ("Object 1"), read (null: not a chart Cells reads). */
+  chart: (path: string) => OdsChartRead | null = () => null,
+): SheetObject[] {
   let nextId = 1
   const z = (n: XNode) => Number(at(n, "z-index", NS.draw) ?? NaN)
   const ordered = placed
     .map((p, i) => ({ p, i, z: z(p.node) }))
     .sort((a, b) => (Number.isNaN(a.z) || Number.isNaN(b.z) ? a.i - b.i : a.z - b.z || a.i - b.i))
-  const out: DrawingObject[] = []
+  const out: SheetObject[] = []
   for (const { p } of ordered) {
     const origin = p.row < 0 ? { x: 0, y: 0 } : { x: grid.colOffset(p.col), y: grid.rowOffset(p.row) }
     const read = element(p.node, origin)
@@ -114,8 +120,10 @@ export function readDrawings(
         x: round(len(at(p.node, "end-x", NS.table))),
         y: round(len(at(p.node, "end-y", NS.table))),
       }
-    if (p.row < 0) read.object.placement = "fixed"
-    else if (!endCell) read.object.placement = "move"
+    if (!isChart(read.object)) {
+      if (p.row < 0) read.object.placement = "fixed"
+      else if (!endCell) read.object.placement = "move"
+    }
     out.push(read.object)
   }
   return out
@@ -399,10 +407,26 @@ export function readDrawings(
       if (t) s.text = t
       return { object: s, box }
     }
-    if (kids(node, "object").length) {
-      // A chart (or another document) in the frame: part 2c reads charts.
+    const object = kids(node, "object")[0]
+    if (object) {
+      // A chart (another document in the file, "Object 1/"); its picture stands in for anything else.
+      const href = (at(object, "href", NS.xlink) ?? "").replace(/^\.\//, "").replace(/\/$/, "")
+      const read = href ? chart(href) : null
+      if (read) {
+        const { id, name, altText, decorative } = common(node, style, "Chart")
+        const c: SheetChart = {
+          id,
+          name,
+          anchor: { from: { row: 0, col: 0, x: 0, y: 0 }, to: { row: 0, col: 0, x: 0, y: 0 } },
+          spec: read.spec as unknown as Record<string, unknown>,
+          refs: read.refs,
+        }
+        if (altText) c.altText = altText
+        if (decorative) c.decorative = true
+        return { object: c, box }
+      }
       if (!kids(node, "image").length) {
-        warnings.add("Charts in .ods files don't open in Cells yet.")
+        warnings.add("Some objects in the .ods (embedded documents) don't open in Cells.")
         return null
       }
     }

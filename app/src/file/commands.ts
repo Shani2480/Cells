@@ -372,7 +372,7 @@ export class FileCommands {
     // CSV and text hold one sheet: Excel saves the active one after asking.
     if (isTextFile(ref.name) && doc.controller.wb.sheets.length > 1 && !(await this.ui.confirm(ONE_SHEET_MESSAGE)))
       return false
-    // Cells' .ods has no charts, slicers, tables or PivotTables as Cells keeps them.
+    // Cells' .ods has no slicers, timelines, tables, PivotTables or the newer chart kinds (treemap, waterfall …).
     if (isOdsFile(ref.name) && !doc.odsAccepted) {
       if (!(await this.ui.confirm(ODS_MESSAGE))) return false
       doc.odsAccepted = true

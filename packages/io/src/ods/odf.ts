@@ -18,6 +18,9 @@ export const NS = {
   draw: "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0",
   loext: "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0",
   drawooo: "http://openoffice.org/2010/draw",
+  chart: "urn:oasis:names:tc:opendocument:xmlns:chart:1.0",
+  chartooo: "http://openoffice.org/2010/chart",
+  dr3d: "urn:oasis:names:tc:opendocument:xmlns:dr3d:1.0",
 }
 
 /** A length ("2.35cm", "0.889in", "18.75pt", "64px") in points. */

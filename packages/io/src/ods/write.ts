@@ -1,6 +1,7 @@
 import {
   displayText,
   isError,
+  readChartData,
   type Border,
   type CFStyle,
   type CellStyle,
@@ -14,6 +15,9 @@ import { DEFAULT_FONT } from "../xlsx/styles"
 import { formulaToOds, type OdsFormulaContext } from "./formula"
 import { formatToOds } from "./numfmt"
 import { calcextFormat, cfStyleXml, formatsCells, mapCondition, validationXml, type OdsFx } from "./rules-write"
+import { normalizeChartSpec } from "@cells/chart"
+import { resolveSchemeColors } from "../chart-colors"
+import { chartToWrite } from "../xlsx/drawing"
 import { OdsDrawing } from "./draw-write"
 
 /**
@@ -21,8 +25,8 @@ import { OdsDrawing } from "./draw-write"
  * sheet's values, formulas (in OpenFormula), cell formats and number formats, column widths, row heights, hidden
  * rows, columns and sheets, merged cells, notes, links, named ranges, print areas, frozen panes and the active
  * sheet, conditional formats (as LibreOffice's own rules and as ODF conditions Excel reads), validation, and pictures,
- * shapes, text boxes, lines and groups (draw-write.ts). Charts, slicers, timelines, tables (their ranges stay, as
- * plain cells) and PivotTables aren't part of it: Save asks first, as Excel does ("Some features might be lost").
+ * shapes, text boxes, lines, groups and charts (draw-write.ts, chart-write.ts). Slicers, timelines, the newer chart
+ * kinds (treemap, waterfall …), tables (their ranges stay, as plain cells) and PivotTables aren't part of it: Save asks first, as Excel does ("Some features might be lost").
  */
 
 export type OdsSave = {
@@ -319,7 +323,25 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
 
   const spills = new Map(wb.calc.spillAreas().map((a) => [`${a.sheet},${a.row},${a.col}`, a.range]))
   const sheetsXml: string[] = []
-  const drawing = new OdsDrawing(wb.theme, fontFace)
+  // Charts with their data and the theme's colours (an .ods chart has no theme). A PivotChart keeps its numbers.
+  const accents = (["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"] as const).map(
+    (a) => `#${wb.theme.colors[a]}`,
+  )
+  const drawing = new OdsDrawing(wb.theme, fontFace, undefined, (chart) => {
+    const { spec } = chartToWrite(wb, chart, "")
+    const plain = chart.pivot ? null : chart.refs
+    const bubbles = plain?.series.some((s) => s.bubbles)
+      ? readChartData(wb.sheets, wb.styles, {
+          categories: null,
+          series: plain.series.map((s) => ({ name: null, values: s.bubbles ?? "" })),
+        }).series.map((s) => s.values)
+      : undefined
+    return {
+      spec: resolveSchemeColors(normalizeChartSpec({ ...spec, accents: spec.accents ?? accents }), wb.theme),
+      refs: plain,
+      bubbles,
+    }
+  })
   for (const [index, sheet] of wb.sheets.entries()) {
     const used = sheet.cells.usedBounds()
     const merges = sheet.merges.all
@@ -675,7 +697,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     ["content.xml", "styles.xml", "meta.xml", "settings.xml"]
       .map((p) => `<manifest:file-entry manifest:full-path="${p}" manifest:media-type="text/xml"/>`)
       .join("") +
-    drawing.files
+    [...drawing.folders, ...drawing.files]
       .map((f) => `<manifest:file-entry manifest:full-path="${f.name}" manifest:media-type="${f.mime}"/>`)
       .join("") +
     `</manifest:manifest>`
@@ -688,7 +710,11 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     { name: "styles.xml", data: enc.encode(styles), stored: false },
     { name: "meta.xml", data: enc.encode(meta), stored: false },
     { name: "settings.xml", data: enc.encode(settings), stored: false },
-    ...drawing.files.map((f) => ({ name: f.name, data: f.data, stored: f.mime !== "image/svg+xml" })),
+    ...drawing.files.map((f) => ({
+      name: f.name,
+      data: f.data,
+      stored: f.mime !== "image/svg+xml" && f.mime !== "text/xml",
+    })),
     { name: "META-INF/manifest.xml", data: enc.encode(manifest), stored: false },
   ])
 }

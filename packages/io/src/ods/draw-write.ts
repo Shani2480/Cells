@@ -15,6 +15,7 @@ import {
   type ShapePath,
   type ShapeText,
   type Sheet,
+  type SheetChart,
   type SheetObject,
   type SheetPicture,
   type SheetShape,
@@ -24,6 +25,7 @@ import {
 import { escapeXml } from "@cells/ooxml"
 import { ENHANCED_GRID, enhancedPath } from "./enhanced"
 import { imageSize } from "./image-size"
+import { odsChartDocument, type OdsChartWrite } from "./chart-write"
 import { modifiersOf } from "./presets"
 
 /**
@@ -31,7 +33,8 @@ import { modifiersOf } from "./presets"
  * in (with its end cell when it sizes with the cells, as LibreOffice's "To cell (resize with cell)"), or in
  * table:shapes when it doesn't move with cells. A preset shape is a draw:custom-shape whose draw:type names the
  * preset (LibreOffice saves it as that preset again in .xlsx) with its outline drawn out, so every app shows it;
- * pictures go in Pictures/. Charts, slicers and timelines aren't written here.
+ * pictures go in Pictures/, charts each in a document of their own ("Object 1/", chart-write.ts). Slicers and
+ * timelines aren't written here.
  */
 
 const x = (s: string) => escapeXml(s)
@@ -106,7 +109,12 @@ export class OdsDrawing {
     private readonly fontFace: (name: string) => string,
     /** Cells' text in shapes: the theme's body font at 11pt, in its dark text colour. */
     private readonly font = { name: theme.fonts.minor || "Calibri", size: 11 },
+    /** A chart with its data, ready to write (null: it isn't written). */
+    private readonly chartData: (chart: SheetChart) => Omit<OdsChartWrite, "size" | "font"> | null = () => null,
   ) {}
+
+  /** Chart documents' folders ("Object 1/"), for the manifest. */
+  readonly folders: OdsFile[] = []
 
   /** content.xml's automatic styles for the drawing. */
   autoStylesXml(): string {
@@ -127,20 +135,17 @@ export class OdsDrawing {
     let page = ""
     let z = 0
     for (const o of sheet.objects) {
-      if (isChart(o)) {
-        this.skipped.add("charts")
-        continue
-      }
-      if (o.kind === "slicer" || o.kind === "timeline") {
+      if (!isChart(o) && (o.kind === "slicer" || o.kind === "timeline")) {
         this.skipped.add(o.kind === "slicer" ? "slicers" : "timelines")
         continue
       }
+      const placement = isChart(o) ? undefined : o.placement
       const x0 = sheet.cols.offset(o.anchor.from.col) + o.anchor.from.x
       const y0 = sheet.rows.offset(o.anchor.from.row) + o.anchor.from.y
       const x1 = sheet.cols.offset(o.anchor.to.col) + o.anchor.to.x
       const y1 = sheet.rows.offset(o.anchor.to.row) + o.anchor.to.y
       const box = { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) }
-      const fixed = o.placement === "fixed"
+      const fixed = placement === "fixed"
       // A turned object's cells hold its unturned outline where ODF puts it: from the corner it turns about
       // (LibreOffice fits the object between them).
       const turn = "rotation" in o && o.rotation ? (-o.rotation * Math.PI) / 180 : 0
@@ -155,7 +160,7 @@ export class OdsDrawing {
       }
       // In a cell, places are from the cell's corner; on the page, from the sheet's.
       const origin = fixed ? { x: 0, y: 0 } : { x: sheet.cols.offset(startAt.col), y: sheet.rows.offset(startAt.row) }
-      const end = !o.placement
+      const end = !placement
         ? ` table:end-cell-address="${x(cell(endAt.row, endAt.col))}" table:end-x="${inch(endAt.x)}" table:end-y="${inch(endAt.y)}"`
         : ""
       const xml = this.object(o, { x: box.x - origin.x, y: box.y - origin.y, w: box.w, h: box.h }, end, z++)
@@ -176,10 +181,7 @@ export class OdsDrawing {
     extra: string,
     z: number | null,
   ): string {
-    if (isChart(o)) {
-      this.skipped.add("charts")
-      return ""
-    }
+    if (isChart(o)) return this.chart(o, box, extra, z)
     const common =
       (z === null ? "" : ` draw:z-index="${z}"`) +
       ` draw:name="${x(o.name)}"` +
@@ -213,6 +215,33 @@ export class OdsDrawing {
         this.skipped.add(o.kind === "slicer" ? "slicers" : "timelines")
         return ""
     }
+  }
+
+  /** A chart: its own document in the package ("Object 1/"), in a frame. */
+  private chart(c: SheetChart, box: { x: number; y: number; w: number; h: number }, extra: string, z: number | null) {
+    const data = this.chartData(c)
+    const doc = data && odsChartDocument({ ...data, size: { w: box.w, h: box.h }, font: this.font.name })
+    if (!doc) {
+      this.skipped.add(
+        "charts of kinds an .ods can't hold (treemap, sunburst, histogram, box and whisker, waterfall, funnel, map)",
+      )
+      return ""
+    }
+    const folder = `Object ${this.folders.length + 1}`
+    const enc = new TextEncoder()
+    this.folders.push({ name: `${folder}/`, data: new Uint8Array(), mime: "application/vnd.oasis.opendocument.chart" })
+    this.files.push(
+      { name: `${folder}/content.xml`, data: enc.encode(doc.content), mime: "text/xml" },
+      { name: `${folder}/styles.xml`, data: enc.encode(doc.styles), mime: "text/xml" },
+    )
+    const style = this.graphic(` draw:stroke="none" draw:fill="none"`, "")
+    const desc = c.altText ? `<svg:desc>${x(c.altText)}</svg:desc>` : ""
+    return (
+      `<draw:frame${z === null ? "" : ` draw:z-index="${z}"`} draw:name="${x(c.name)}" draw:style-name="${style}"${extra}${this.place(box, 0)}>` +
+      `<draw:object${doc.ranges.length ? ` draw:notify-on-update-of-ranges="${x(doc.ranges.join(" "))}"` : ""} xlink:href="./${folder}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>` +
+      desc +
+      `</draw:frame>`
+    )
   }
 
   private shape(s: SheetShape, box: { x: number; y: number; w: number; h: number }, common: string, desc: string) {

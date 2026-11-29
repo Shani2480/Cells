@@ -396,7 +396,11 @@ const unescapeXml = (t: string) =>
  * What a chart writes: a PivotChart's points and refs from its PivotTable (and its c:pivotSource), another chart's
  * from its ranges (or as typed).
  */
-function chartToWrite(wb: Workbook, chart: SheetChart, fileName: string): { spec: ChartSpec; refs?: ChartXmlRefs } {
+export function chartToWrite(
+  wb: Workbook,
+  chart: SheetChart,
+  fileName: string,
+): { spec: ChartSpec; refs?: ChartXmlRefs } {
   const pivot = chart.pivot && pivotOf(wb, chart.pivot)
   if (pivot) {
     const data = pivotChartData(pivot.table, pivot.cache, chart.pivot!.sheet)

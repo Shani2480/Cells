@@ -1,4 +1,11 @@
-import { columnName, type CFEntry, type CFStyle, type DrawingObject, type ValidationEntry } from "@cells/core"
+import {
+  columnName,
+  OFFICE_THEME,
+  type CFEntry,
+  type CFStyle,
+  type SheetObject,
+  type ValidationEntry,
+} from "@cells/core"
 import { escapeXml, readZip, storedZip, type ZipEntry } from "@cells/ooxml"
 import { at, kids, parseTree, type XNode } from "../xlsx/dom"
 import { openXlsx, type OpenOptions, type XlsxRead } from "../xlsx/read"
@@ -7,6 +14,7 @@ import { pxToColWidth } from "../xlsx/units"
 import { formulaFromOds } from "./formula"
 import { formatFromOds } from "./numfmt"
 import { Areas, calcextRules, mapRules, validationsFromOds } from "./rules"
+import { readOdsChart } from "./chart-read"
 import { isDrawing, readDrawings, type DrawGrid, type DrawStyles, type Placed } from "./draw-read"
 import { NS, points, propsOf, type Props } from "./odf"
 
@@ -16,7 +24,7 @@ import { NS, points, propsOf, type Props } from "./odf"
  * heights, hidden rows, columns and sheets, merges, notes, links, named ranges, print ranges, frozen panes) and
  * opens that, so everything the .xlsx reader knows applies. Conditional formats and validation are read into Cells'
  * rules beside it (rules.ts), and pictures, shapes, text boxes, lines and groups into the sheets' objects
- * (draw-read.ts). Charts and pivot tables (DataPilot) aren't brought over yet; a warning says so.
+ * (draw-read.ts), charts too (chart-read.ts). Pivot tables (DataPilot) aren't brought over yet; a warning says so.
  */
 
 export class OdsError extends Error {
@@ -569,7 +577,7 @@ function drawGrid(cols: Run[], defaultColPt: number, rows: Run[], defaultRowPt: 
 
 /** The .ods (or .ots) as an .xlsx package, and what didn't come along. */
 /** A sheet's conditional formats, validation and drawing objects, read from the .ods beside the .xlsx it becomes. */
-export type OdsRules = { conditional: CFEntry[]; validations: ValidationEntry[]; objects: DrawingObject[] }
+export type OdsRules = { conditional: CFEntry[]; validations: ValidationEntry[]; objects: SheetObject[] }
 
 export async function odsToXlsx(
   bytes: Uint8Array,
@@ -594,6 +602,16 @@ export async function odsToXlsx(
 
   const styles = new Styles([...(stylesDoc ? [stylesDoc.root] : []), content.root])
   const drawStyles = styles.drawing()
+  // Charts: each its own document in the file. Excel writes some of a chart's parts in an order of its own.
+  const meta = files.get("meta.xml")
+  const excel = meta ? /<meta:generator>[^<]*Microsoft/i.test(decoder.decode(meta)) : false
+  const accents = (["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"] as const).map((a) =>
+    `#${OFFICE_THEME.colors[a]}`.toLowerCase(),
+  )
+  const chartOf = (path: string) => {
+    const doc = files.get(`${path}/content.xml`)
+    return doc ? readOdsChart(doc, { excel, accents }) : null
+  }
   const automatic = new Map<string, XNode>()
   for (const s of kids(
     content.root.children.find((c) => c.local === "automatic-styles"),
@@ -943,6 +961,7 @@ export async function odsToXlsx(
           files,
           source,
           warnings,
+          chartOf,
         )
       : []
     rules.push({ conditional, validations: validationsFromOds(spreadsheet, areas, warnings), objects })
