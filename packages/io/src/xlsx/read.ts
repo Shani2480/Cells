@@ -48,6 +48,7 @@ const DATA_MODEL_EXT = "{FCE2AD5D-F65C-4FA6-A056-5C36A1767C68}"
 import { readVmlSignatures } from "./vml"
 import { embedFrom, readOleObjects, REL_OLE_OBJECT, REL_PACKAGE, vmlAnchor, vmlImageRel } from "./ole-objects"
 import { pictureUrl, readDrawing, REL_DRAWING, REL_IMAGE, type DrawingSource } from "./drawing"
+import { themeLineWidths } from "./shapes"
 import { linksFromFile, readExternalLink } from "./links"
 import {
   queryTableFrom,
@@ -591,6 +592,8 @@ export async function openXlsx(
             },
             slicerDefs,
             timelineDefs,
+            false,
+            themeLineWidths(wb.theme),
           )
         : undefined
     // Signature lines (Insert › Signature Line) live in the notes' VML drawing.

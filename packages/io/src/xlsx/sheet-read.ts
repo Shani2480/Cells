@@ -473,6 +473,15 @@ export async function readSheet(xml: string, ctx: SheetReadContext): Promise<She
         sheet.sparklines.push(...sparks.groups)
         source = sparks.rest
       }
+      if (local === "sheetFormatPr") {
+        // The sheet's own column width (Format › Default Width) and, when set by hand, its row height (Excel keeps
+        // the rest as its font's). The element itself is written back as read.
+        const f = parseFragment(source, rootTag).root
+        const width = Number(at(f, "defaultColWidth") ?? NaN)
+        if (width > 0) sheet.cols.defaultSize = colWidthToPx(width)
+        const height = Number(at(f, "defaultRowHeight") ?? NaN)
+        if (truthy(at(f, "customHeight")) && height > 0) sheet.rows.defaultSize = pointsToPx(height)
+      }
       if (source) kept.push({ local, xml: source })
       return
     }

@@ -726,8 +726,8 @@ Name Box lists, live Flash Fill, .xlsb and .ods).
     writes opened in LibreOffice and in Excel and compared cell by cell. Open/Save types, desktop file
     associations and Android's Open with list both.
     Limits: .xlsb files are opened, not saved (Phase 10 added rich text, conditional formats, validation,
-    PivotTables, external links and connections). .ods charts, pictures, shapes and DataPilot tables don't
-    open (a warning says so) and aren't saved; tables save as plain ranges with their
+    PivotTables, external links and connections). .ods charts and DataPilot tables don't open (a warning says
+    so) and aren't saved; tables save as plain ranges with their
     structured references written as the cells they stand for (as Excel does); a spilled-range reference (A1#)
     saves as its value. LibreOffice sizes columns and fitted rows with its own fonts, so they can differ by a few
     pixels; an intersection that spills (`=H1:H3 H2:H5`) is #VALUE! in LibreOffice, #SPILL! in Excel.
@@ -858,7 +858,19 @@ included, on-device and opt-in.
   exactly as its own .xlsx does (250 cells compared). Limits: Excel doesn't read colour scales, data bars or icon sets from any .ods (its own .ods leaves
   them out); Excel saves the conditions back as formula rules; LibreOffice ignores ODF's "no dropdown" on a list
   (it shows one, also for Excel's files); an icon set's reversed order isn't written.
-  ⬜ b. pictures and shapes (images, text boxes, basic shapes, anchored to cells); ⬜ c. charts (the
+  ✅ b. pictures and shapes: pictures (crop, colour and brightness adjustments, transparency, SVG with its
+  picture), shapes (Excel's presets with their handles, custom outlines and ink), text boxes and shape text (runs,
+  alignment, insets, wrap, vertical text), lines and connectors with dashes and arrowheads, groups, rotation, flips,
+  shadows, alt text and hidden objects; anchored to a cell, moving with it or fixed on the page. Read from
+  LibreOffice's .ods (presets and handles kept) and Excel's (its shapes become outlines, as Excel writes them).
+  Checked: LibreOffice and Excel 365 each open Cells' .ods with all 39 objects of the test file, drawn as Excel's own
+  .xlsx; LibreOffice's re-save and .xlsx read back the same in Cells. Found on the way: Excel drops every shape
+  of an .ods whose text areas use logwidth/logheight (LibreOffice's own files too), and dashes measured in line
+  widths; the .xlsx reader now takes a shape style's line width from the theme (Office 365's are 1, 1½ and 2 pt,
+  not ½, 1 and 1½) and reads custom dashes; a turned shape sits in the cell of the corner it turns about. Limits:
+  theme colours are saved as plain colours; connectors aren't glued to shapes; a group's own turn isn't saved; Excel
+  shows hidden objects of any .ods (its own too), turns presets into outlines and opens objects as "move with
+  cells"; LibreOffice opens Excel's open arrowhead as a triangle; charts, slicers and timelines aren't saved to .ods (2c). ⬜ c. charts (the
   embedded chart objects, mapped to Cells' chart types); ⬜ d. DataPilot tables as PivotTables.
 - ⬜ 3. Themes: ⬜ a. Effects: shapes use the theme's effect styles (effectRef), so the Effects gallery changes them;
   ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn

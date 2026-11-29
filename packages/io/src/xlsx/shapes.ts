@@ -12,8 +12,10 @@ import type {
   SheetShape,
   TextParagraph,
   TextRun,
+  Theme,
   ThemeSlot,
 } from "@cells/core"
+import { OFFICE_EFFECTS } from "@cells/core"
 import { NS_R } from "./constants"
 import { custGeomXml, readCustGeom } from "./cust-geom"
 import { at, kid, kids, type XDoc, type XNode } from "./dom"
@@ -146,6 +148,16 @@ export const fillXml = (f: ShapeFill) =>
 const DASHES = new Set(["solid", "dot", "dash", "lgDash", "dashDot", "sysDot", "sysDash"])
 const ENDS = new Set(["none", "triangle", "arrow", "stealth", "diamond", "oval"])
 
+/** The preset dash nearest a custom one (lengths in line widths). */
+function nearestDash(ds: { d: number; sp: number }[]): DashStyle {
+  if (ds.length > 1 && Math.abs(ds[1].d - ds[0].d) > 0.5) return "dashDot"
+  const { d, sp } = ds[0]
+  if (d <= 1.5) return sp <= 1.5 ? "sysDot" : "dot"
+  if (d <= 3.5 && sp <= 1.5) return "sysDash"
+  if (d <= 5.5) return "dash"
+  return "lgDash"
+}
+
 function readLine(ln: XNode | undefined, base: ShapeLine, ph?: ShapeColor): ShapeLine {
   if (!ln) return base
   const out: ShapeLine = { ...base }
@@ -155,6 +167,14 @@ function readLine(ln: XNode | undefined, base: ShapeLine, ph?: ShapeColor): Shap
   if (fill) out.color = fill.kind === "solid" ? fill.color : null
   const dash = at(kid(ln, "prstDash"), "val")
   if (dash && DASHES.has(dash)) out.dash = dash as DashStyle
+  else {
+    // A custom dash (LibreOffice and Excel's .ods import write them): the nearest preset.
+    const ds = kids(kid(ln, "custDash"), "ds").map((d) => ({
+      d: num(at(d, "d")) / 100000,
+      sp: num(at(d, "sp")) / 100000,
+    }))
+    if (ds.length) out.dash = nearestDash(ds)
+  }
   const head = at(kid(ln, "headEnd"), "type")
   const tail = at(kid(ln, "tailEnd"), "type")
   if (head && ENDS.has(head) && head !== "none") out.head = head as LineEnd
@@ -341,6 +361,15 @@ export type ObjectReader = {
   image(rid: string): string | undefined
   /** A corrected picture's original (its a14:imgLayer, an HD Photo or any picture) from its relationship id. */
   layer?(rid: string): string | undefined
+  /** The theme's three line widths in points (a shape style's lnRef picks one); Office's when absent. */
+  lineWidths?: readonly number[]
+}
+
+/** A theme's line widths in points, from its format scheme (Office 365's are 1, 1½ and 2). */
+export function themeLineWidths(theme: Theme | undefined): number[] {
+  const list = /<a:lnStyleLst>([\s\S]*?)<\/a:lnStyleLst>/.exec((theme?.effects ?? OFFICE_EFFECTS).scheme)?.[1] ?? ""
+  const widths = [...list.matchAll(/<a:ln\b[^>]*?\bw="(\d+)"/g)].map((m) => Number(m[1]) / 12700)
+  return widths.length === 3 ? widths : [1, 1.5, 2]
 }
 
 type Common = Pick<DrawingObject, "id" | "name" | "rotation" | "flipH" | "flipV" | "hidden" | "altText" | "decorative">
@@ -375,13 +404,13 @@ function xfrmBox(xfrm: XNode | undefined): ChildBox {
 }
 
 /** The theme colours a shape's style (lnRef, fillRef, fontRef) gives it. */
-function styleColors(style: XNode | undefined) {
+function styleColors(style: XNode | undefined, widths: readonly number[] = [1, 1.5, 2]) {
   const ref = (name: string) => {
     const node = kid(style, name)
     return node && num(at(node, "idx")) > 0 ? colorIn(node) : undefined
   }
-  // The Office theme's line styles: idx 1, 2 and 3 are ½, 1 and 1½ points.
-  const lineWidth = [0, 0.5, 1, 1.5][num(at(kid(style, "lnRef"), "idx"))] ?? 1
+  // The theme's line styles: idx 1, 2 and 3.
+  const lineWidth = [0, ...widths][num(at(kid(style, "lnRef"), "idx"))] ?? 1
   return { line: ref("lnRef"), lineWidth, fill: ref("fillRef"), font: colorIn(kid(style, "fontRef")) }
 }
 
@@ -398,7 +427,7 @@ export function readObject(
     const nv = kid(node, node.local === "sp" ? "nvSpPr" : "nvCxnSpPr")
     const spPr = kid(node, "spPr")
     const xfrm = kid(spPr, "xfrm")
-    const style = styleColors(kid(node, "style"))
+    const style = styleColors(kid(node, "style"), r.lineWidths)
     const geom = kid(spPr, "prstGeom")
     const geometry = at(geom, "prst") ?? (kid(spPr, "custGeom") ? "custom" : "rect")
     const adjust: Record<string, number> = {}

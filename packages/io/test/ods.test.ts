@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { DEFAULT_VALIDATION, Workbook } from "@cells/core"
+import {
+  colorCss,
+  DEFAULT_VALIDATION,
+  Workbook,
+  type DrawingObject,
+  type ShapeColor,
+  type SheetObject,
+  type Theme,
+} from "@cells/core"
 import { readZip } from "@cells/ooxml"
 import { openXlsx } from "../src/xlsx/read"
 import { openOds } from "../src/ods/read"
@@ -176,6 +184,110 @@ describe(".ods conditional formats and validation", () => {
     const back = await openOds(bytes, "cols.ods")
     expect(back.workbook.sheets[0].conditional.map((e) => e.ranges)).toEqual([[{ r0: 0, c0: 0, r1: 1048575, c1: 0 }]])
     expect(back.workbook.sheets[0].validations.map((e) => e.ranges)).toEqual([[{ r0: 0, c0: 1, r1: 1048575, c1: 1 }]])
+  })
+})
+
+describe(".ods pictures and shapes", () => {
+  /** What a sheet's objects look like, with colours as they're drawn (an .ods has no theme). */
+  const objects = (wb: Workbook, opts: { geometry?: boolean } = {}) => {
+    const s = wb.sheets[0]
+    // Where an object is on the sheet: a corner at a cell's end is also the next cell's start.
+    const at = (p: { row: number; col: number; x: number; y: number }) => {
+      let { row, col, x, y } = p
+      while (s.cols.size(col) > 0 && x >= s.cols.size(col) - 0.5) x -= s.cols.size(col++)
+      while (s.rows.size(row) > 0 && y >= s.rows.size(row) - 0.5) y -= s.rows.size(row++)
+      return [row, col, px(x), px(y)]
+    }
+    return s.objects.map((o) => look(o, wb.theme, opts.geometry ?? true, at))
+  }
+  const px = (v: number) => Math.round(v) || 0
+  const hex = (c: ShapeColor | null | undefined, theme: Theme) => (c ? colorCss(c, theme).hex : null)
+  type At = (p: { row: number; col: number; x: number; y: number }) => number[]
+  const look = (o: SheetObject | DrawingObject, theme: Theme, geometry: boolean, at?: At): Record<string, unknown> => {
+    const out: Record<string, unknown> = { kind: o.kind, name: o.name }
+    if (at && "anchor" in o && o.anchor) out.at = [...at(o.anchor.from), ...at(o.anchor.to)]
+    if ("box" in o && o.box) out.box = [px(o.box.x), px(o.box.y), px(o.box.w), px(o.box.h)]
+    if ("rotation" in o && o.rotation) out.rotation = o.rotation
+    if ("hidden" in o && o.hidden) out.hidden = true
+    if (o.kind === "shape") {
+      if (geometry) out.geometry = o.geometry
+      if (geometry && o.adjust && Object.keys(o.adjust).length) out.adjust = o.adjust
+      if (o.flipH) out.flipH = true
+      out.fill = o.fill?.kind === "solid" ? [hex(o.fill.color, theme), o.fill.color.alpha ?? 1] : "none"
+      out.line = o.line?.color
+        ? [
+            hex(o.line.color, theme),
+            Math.round((o.line.width ?? 0.75) * 4) / 4,
+            o.line.dash ?? "solid",
+            o.line.head ?? "",
+            o.line.tail ?? "",
+          ]
+        : "none"
+      const text = o.text?.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).filter(Boolean)
+      if (text?.length) out.text = text
+    }
+    if (o.kind === "picture") {
+      if (o.crop) out.crop = Object.fromEntries(Object.entries(o.crop).map(([k, v]) => [k, Math.round(v * 100) / 100]))
+      out.picture = o.src.slice(0, 15)
+    }
+    if ("altText" in o && o.altText) out.alt = o.altText
+    if (o.kind === "group") out.items = o.items.map((i) => look(i, theme, geometry))
+    return out
+  }
+
+  it("LibreOffice's .ods opens with the shapes, handles and pictures LibreOffice saves to .xlsx", async () => {
+    // LibreOffice's own .xlsx of the file: its import of Excel's drawing has sizes and colours of its own.
+    const xlsx = await openXlsx(file("drawing-libreoffice.xlsx"), "drawing.xlsx")
+    const ods = await openOds(file("drawing-libreoffice.ods"), "drawing.ods")
+    expect(ods.warnings).toEqual([])
+    // LibreOffice's .xlsx sizes rows and columns in its own font's widths, so places differ by file: they're checked
+    // with Excel's .ods and Cells' own round trip.
+    const rest = (list: Record<string, unknown>[]) => list.map(({ at: _, ...o }) => o)
+    const a = rest(objects(ods.workbook))
+    expect(a).toHaveLength(39)
+    // Its .xlsx drops the shade of a theme colour's line (accent 1 at 50%, as its .ods keeps it).
+    expect(JSON.parse(JSON.stringify(a).replaceAll('"#092A38"', '"#156082"'))).toEqual(rest(objects(xlsx.workbook)))
+  })
+
+  it("Excel's .ods opens with the same objects, its shapes as outlines", async () => {
+    const xlsx = await openXlsx(file("drawing.xlsx"), "drawing.xlsx")
+    const ods = await openOds(file("drawing-excel.ods"), "drawing.ods")
+    expect(ods.warnings).toEqual([])
+    // Excel's .ods has no open arrowhead: it writes a triangle.
+    const open = objects(xlsx.workbook, { geometry: false }).map((o) =>
+      Array.isArray(o.line) && o.line[3] === "arrow"
+        ? { ...o, line: [...o.line.slice(0, 3), "triangle", o.line[4]] }
+        : o,
+    )
+    expect(objects(ods.workbook, { geometry: false })).toEqual(open)
+  })
+
+  it("what Cells saves opens again the same, in a form Excel and LibreOffice both read", async () => {
+    const xlsx = await openXlsx(file("drawing.xlsx"), "drawing.xlsx")
+    const bytes = await saveOds(xlsx.workbook, { views: xlsx.views })
+    const back = await openOds(bytes, "drawing.ods")
+    expect(back.warnings).toEqual([])
+    expect(objects(back.workbook)).toEqual(objects(xlsx.workbook))
+    // The text keeps its insets, though the text's place inside a preset goes into the padding.
+    const insets = (wb: Workbook) =>
+      wb.sheets[0].objects.map((o) =>
+        o.kind === "shape" && o.text?.paragraphs.some((p) => p.runs.some((r) => r.text))
+          ? (o.text.insets ?? { l: 9.6, t: 4.8, r: 9.6, b: 4.8 })
+          : null,
+      )
+    expect(insets(back.workbook)).toEqual(insets(xlsx.workbook))
+    const zip = await readZip(bytes)
+    const text = (name: string) => new TextDecoder().decode(zip.find((e) => e.normalizedName === name)!.data)
+    const content = text("content.xml")
+    // Excel drops every shape of a file whose text areas use logwidth/logheight, and every dash measured in line widths.
+    expect(content).not.toContain("logwidth")
+    expect(text("styles.xml")).not.toMatch(/<draw:stroke-dash [^>]*%/)
+    // Hidden: LibreOffice's attribute and Excel's layer.
+    expect(content).toMatch(/draw:name="Hidden box"[^>]*drawooo:display="none" draw:layer="Invisible"/)
+    // A turned shape sits in the cell of the corner it turns about (LibreOffice fits it between its two cells).
+    expect(content).toMatch(/<table:table-row[^>]*><table:table-cell><draw:custom-shape [^>]*draw:name="Rectangle 1"/)
+    expect(zip.filter((e) => e.normalizedName.startsWith("Pictures/"))).toHaveLength(2)
+    expect(text("META-INF/manifest.xml")).toContain('manifest:full-path="Pictures/')
   })
 })
 

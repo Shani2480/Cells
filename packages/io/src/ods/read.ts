@@ -1,4 +1,4 @@
-import { columnName, type CFEntry, type CFStyle, type ValidationEntry } from "@cells/core"
+import { columnName, type CFEntry, type CFStyle, type DrawingObject, type ValidationEntry } from "@cells/core"
 import { escapeXml, readZip, storedZip, type ZipEntry } from "@cells/ooxml"
 import { at, kids, parseTree, type XNode } from "../xlsx/dom"
 import { openXlsx, type OpenOptions, type XlsxRead } from "../xlsx/read"
@@ -7,13 +7,16 @@ import { pxToColWidth } from "../xlsx/units"
 import { formulaFromOds } from "./formula"
 import { formatFromOds } from "./numfmt"
 import { Areas, calcextRules, mapRules, validationsFromOds } from "./rules"
+import { isDrawing, readDrawings, type DrawGrid, type DrawStyles, type Placed } from "./draw-read"
+import { NS, points, propsOf, type Props } from "./odf"
 
 /**
  * OpenDocument Spreadsheets (.ods, as LibreOffice, OpenOffice, Google Sheets and Excel write them). Cells writes the
  * document out as the .xlsx it would be (values, formulas, cell styles and number formats, column widths and row
  * heights, hidden rows, columns and sheets, merges, notes, links, named ranges, print ranges, frozen panes) and
  * opens that, so everything the .xlsx reader knows applies. Conditional formats and validation are read into Cells'
- * rules beside it (rules.ts). Charts, pictures and pivot tables (DataPilot) aren't brought over yet; a warning says so.
+ * rules beside it (rules.ts), and pictures, shapes, text boxes, lines and groups into the sheets' objects
+ * (draw-read.ts). Charts and pivot tables (DataPilot) aren't brought over yet; a warning says so.
  */
 
 export class OdsError extends Error {
@@ -26,21 +29,6 @@ export class OdsError extends Error {
   }
 }
 
-const NS = {
-  office: "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
-  style: "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
-  table: "urn:oasis:names:tc:opendocument:xmlns:table:1.0",
-  text: "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
-  fo: "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
-  number: "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0",
-  svg: "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0",
-  xlink: "http://www.w3.org/1999/xlink",
-  dc: "http://purl.org/dc/elements/1.1/",
-  config: "urn:oasis:names:tc:opendocument:xmlns:config:1.0",
-  calcext: "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0",
-  tableooo: "http://openoffice.org/2009/table",
-}
-
 const x = (s: string) => escapeXml(s)
 const cellRef = (row: number, col: number) => `${columnName(col)}${row + 1}`
 const rangeRef = (r0: number, c0: number, r1: number, c1: number) =>
@@ -50,45 +38,6 @@ const MAX_ROWS = 1048576
 const MAX_COLS = 16384
 /** Empty formatted cells and rows repeated more than this are left out (a style run to the sheet's end). */
 const REPEAT_LIMIT = 1000
-
-/** A length ("2.35cm", "0.889in", "18.75pt", "64px") in points. */
-function points(length: string | undefined): number | null {
-  const m = /^(-?[\d.]+)\s*(cm|mm|in|pt|pc|px)?$/.exec(length?.trim() ?? "")
-  if (!m) return null
-  const v = Number(m[1])
-  switch (m[2]) {
-    case "cm":
-      return (v / 2.54) * 72
-    case "mm":
-      return (v / 25.4) * 72
-    case "in":
-      return v * 72
-    case "pc":
-      return v * 12
-    case "px":
-      return v * 0.75
-    default:
-      return v
-  }
-}
-
-/** A cell style's properties, merged along its parents. */
-type Props = Record<string, string>
-
-function propsOf(style: XNode): Props {
-  const out: Props = {}
-  for (const c of style.children) {
-    if (!/-properties$/.test(c.local)) continue
-    for (const [k, v] of Object.entries(c.nsAttrs)) {
-      const [uri, local] = k.includes("|") ? k.split("|") : ["", k]
-      const prefix = Object.entries(NS).find(([, u]) => u === uri)?.[0] ?? ""
-      out[`${prefix}:${local}`] = v
-    }
-  }
-  const data = at(style, "data-style-name", NS.style)
-  if (data) out["data-style"] = data
-  return out
-}
 
 const BORDER_STYLE = (spec: string | undefined): { style: string; color: string } | null => {
   if (!spec || spec === "none" || /^\s*0(\.0+)?\w*\s/.test(spec) || /hidden/.test(spec)) return null
@@ -139,6 +88,14 @@ class Styles {
   private readonly dataStyles = new Map<string, XNode>()
   private readonly resolved = new Map<string, number>()
   private readonly fontFaces = new Map<string, string>()
+  /** Drawing objects' styles (graphic, paragraph and text) by family and name, and each family's default. */
+  private readonly drawStyles = new Map<string, XNode>()
+  private readonly drawDefaults = new Map<string, XNode>()
+  /** Named looks in styles.xml (draw:marker, draw:stroke-dash, draw:gradient…) by kind and name. */
+  private readonly namedLooks = new Map<string, XNode>()
+  /** Layers that aren't shown. */
+  readonly hiddenLayers = new Set<string>()
+  private declaredLayers = false
   private readonly displayNames = new Map<string, string>()
   readonly base: Font
   private readonly defaultProps: Props
@@ -152,9 +109,21 @@ class Styles {
               at(f, "name", NS.style) ?? "",
               fontFamily(at(f, "font-family", NS.svg) ?? at(f, "name", NS.style) ?? ""),
             )
+        if (section.local === "master-styles")
+          for (const set of kids(section, "layer-set"))
+            for (const l of kids(set, "layer"))
+              if (at(l, "display", NS.draw) === "none") this.hiddenLayers.add(at(l, "name", NS.draw) ?? "")
+              else if (at(l, "name", NS.draw) === "Invisible") this.declaredLayers = true
         if (section.local !== "styles" && section.local !== "automatic-styles") continue
         for (const s of section.children) {
           const name = at(s, "name", NS.style)
+          const family = at(s, "family", NS.style) ?? ""
+          if (s.local === "style" && name && (family === "graphic" || family === "paragraph" || family === "text"))
+            this.drawStyles.set(`${family}|${name}`, s)
+          else if (s.local === "default-style" && (family === "graphic" || family === "paragraph"))
+            this.drawDefaults.set(family, s)
+          else if (s.uri === NS.draw && at(s, "name", NS.draw))
+            this.namedLooks.set(`${s.local}|${at(s, "name", NS.draw)}`, s)
           if (s.local === "style" && at(s, "family", NS.style) === "table-cell" && name) {
             this.cellStyles.set(name, s)
             const display = at(s, "display-name", NS.style)
@@ -177,6 +146,20 @@ class Styles {
     this.fontId(this.base)
     this.xfs.push(`<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`)
     this.xfIds.set("", 0)
+  }
+
+  /** What the drawing reader needs of the styles. */
+  drawing(): DrawStyles {
+    // Excel puts hidden objects on a layer it calls "Invisible" without declaring it.
+    const hidden = new Set(this.hiddenLayers)
+    if (!this.declaredLayers) hidden.add("Invisible")
+    return {
+      style: (family, name) => this.drawStyles.get(`${family}|${name}`),
+      defaultStyle: (family) => this.drawDefaults.get(family),
+      font: (face) => this.fontFaces.get(face) ?? face,
+      named: (kind, name) => this.namedLooks.get(`${kind}|${name}`),
+      hiddenLayers: hidden,
+    }
   }
 
   /** A cell style's merged properties. */
@@ -552,9 +535,41 @@ function addressFromOds(text: string): string | null {
   return out.join(",")
 }
 
+/** A run of columns or rows the same size (pixels at 100%). */
+type Run = { start: number; count: number; px: number }
+
+/** Columns and rows as the drawing reader measures them; past the runs, the sheet's usual size. */
+function drawGrid(cols: Run[], defaultColPt: number, rows: Run[], defaultRowPt: number): DrawGrid {
+  const axis = (runs: Run[], fallback: number) => {
+    const end = runs.length ? runs[runs.length - 1].start + runs[runs.length - 1].count : 0
+    return {
+      offset(i: number) {
+        let px = 0
+        for (const r of runs) {
+          if (i <= r.start) break
+          px += Math.min(r.count, i - r.start) * r.px
+        }
+        return px + Math.max(0, i - end) * fallback
+      },
+      at(px: number) {
+        let pos = 0
+        for (const r of runs) {
+          const size = r.count * r.px
+          if (px < pos + size) return r.start + Math.floor((px - pos) / r.px)
+          pos += size
+        }
+        return end + Math.floor((px - pos) / fallback)
+      },
+    }
+  }
+  const c = axis(cols, Math.round((defaultColPt * 4) / 3))
+  const r = axis(rows, (defaultRowPt * 4) / 3)
+  return { colOffset: c.offset, rowOffset: r.offset, colAt: c.at, rowAt: r.at }
+}
+
 /** The .ods (or .ots) as an .xlsx package, and what didn't come along. */
-/** A sheet's conditional formats and validation, read from the .ods beside the .xlsx it becomes. */
-export type OdsRules = { conditional: CFEntry[]; validations: ValidationEntry[] }
+/** A sheet's conditional formats, validation and drawing objects, read from the .ods beside the .xlsx it becomes. */
+export type OdsRules = { conditional: CFEntry[]; validations: ValidationEntry[]; objects: DrawingObject[] }
 
 export async function odsToXlsx(
   bytes: Uint8Array,
@@ -578,6 +593,7 @@ export async function odsToXlsx(
   const warnings = new Set<string>()
 
   const styles = new Styles([...(stylesDoc ? [stylesDoc.root] : []), content.root])
+  const drawStyles = styles.drawing()
   const automatic = new Map<string, XNode>()
   for (const s of kids(
     content.root.children.find((c) => c.local === "automatic-styles"),
@@ -643,12 +659,18 @@ export async function odsToXlsx(
     // Columns: widths, hidden ones, and their cells' default styles.
     const colStyle: (string | undefined)[] = []
     const cols: string[] = []
+    // Columns and rows in pixels, in runs: where the drawing objects sit.
+    const colRuns: Run[] = []
+    const rowRuns: Run[] = []
+    const placed: Placed[] = []
     let col = 0
     for (const c of columnsOf(table)) {
       const repeat = Math.min(Number(at(c, "number-columns-repeated", NS.table) ?? 1), MAX_COLS - col)
       const props = styleProps(at(c, "style-name", NS.table))
       const widthPt = points(props["style:column-width"])
       const isHidden = (at(c, "visibility", NS.table) ?? "visible") !== "visible"
+      // Whole pixels, as the sheet gets them.
+      colRuns.push({ start: col, count: repeat, px: isHidden ? 0 : Math.round(((widthPt ?? defaultWidthPt) * 4) / 3) })
       const def = at(c, "default-cell-style-name", NS.table)
       if (def && def !== "Default" && repeat <= REPEAT_LIMIT) for (let k = 0; k < repeat; k++) colStyle[col + k] = def
       const xf = def && def !== "Default" && repeat <= REPEAT_LIMIT ? styles.xf(def) : 0
@@ -679,6 +701,7 @@ export async function odsToXlsx(
       const customHeight = rprops["style:use-optimal-row-height"] === "false"
       const rowHidden = (at(r, "visibility", NS.table) ?? "visible") !== "visible"
       const rowDefault = at(r, "default-cell-style-name", NS.table)
+      rowRuns.push({ start: row, count: repeat, px: rowHidden ? 0 : ((heightPt ?? defaultHeightPt) * 4) / 3 })
 
       // The row's cells, once; repeated rows repeat them.
       const cells: { col: number; xml: (row: number) => string }[] = []
@@ -687,6 +710,7 @@ export async function odsToXlsx(
         if (cell.local !== "table-cell" && cell.local !== "covered-table-cell") continue
         const span = Math.min(Number(at(cell, "number-columns-repeated", NS.table) ?? 1), MAX_COLS - c)
         const covered = cell.local === "covered-table-cell"
+        for (const d of cell.children) if (isDrawing(d)) placed.push({ node: d, row, col: c })
         const own = at(cell, "style-name", NS.table)
         const styleName = own ?? colStyle[c] ?? rowDefault
         // Which cells carry conditions (a style's style:map) and validation.
@@ -908,13 +932,24 @@ export async function odsToXlsx(
     const conditional = kids(table, "conditional-formats").length
       ? calcextRules(table, cfStyle, warnings)
       : mapRules(areas, (n) => styles.maps(n), cfStyle, warnings)
-    rules.push({ conditional, validations: validationsFromOds(spreadsheet, areas, warnings) })
+    // Pictures, shapes and groups: those in cells, then those on the page (table:shapes).
+    for (const shapes of kids(table, "shapes"))
+      for (const d of shapes.children) if (isDrawing(d)) placed.push({ node: d, row: -1, col: -1 })
+    const objects = placed.length
+      ? readDrawings(
+          placed,
+          drawStyles,
+          drawGrid(colRuns, defaultWidthPt, rowRuns, defaultHeightPt),
+          files,
+          source,
+          warnings,
+        )
+      : []
+    rules.push({ conditional, validations: validationsFromOds(spreadsheet, areas, warnings), objects })
   }
   for (const exprs of kids(spreadsheet, "named-expressions")) definedNames.push(...namedExpressions(exprs, -1))
   if (kids(spreadsheet, "data-pilot-tables").length)
     warnings.add("Pivot tables (DataPilot) in .ods files don't open in Cells yet.")
-  if (/<draw:frame|<draw:custom-shape/.test(source))
-    warnings.add("Charts, pictures and shapes in .ods files don't open in Cells yet.")
 
   put(
     "xl/workbook.xml",
@@ -986,6 +1021,7 @@ export async function openOds(bytes: Uint8Array, fileName = "Book1.ods", options
     if (!sheet) continue
     sheet.conditional = r.conditional
     sheet.validations = r.validations
+    if (r.objects.length) sheet.objects = [...sheet.objects, ...r.objects]
   }
   // Everything calculates again, as Excel does with an .ods: the saved results stand in until then.
   read.workbook.calc.rebuild(false)

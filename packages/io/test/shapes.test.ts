@@ -38,7 +38,8 @@ describe("Excel's shapes.xlsx (shapes, text box, connector, WordArt, group, pict
     const box = byName(objects, "Box") as SheetShape
     expect(box.geometry).toBe("rect")
     expect(box.fill).toEqual({ kind: "solid", color: { theme: "accent1" } })
-    expect(box.line.width).toBe(1)
+    // Its style picks the theme's second line width: 1½ points in Office 365's theme.
+    expect(box.line.width).toBe(1.5)
     expect(box.text?.paragraphs[0].runs[0]).toMatchObject({ text: "Hello shapes", size: 11, color: { theme: "lt1" } })
     expect(box.anchor.from).toMatchObject({ col: 2, row: 2 })
 

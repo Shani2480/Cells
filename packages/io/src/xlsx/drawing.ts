@@ -122,6 +122,8 @@ export function readDrawing(
   timelines?: ReadonlyMap<string, TimelineRead>,
   /** A chart sheet's drawing, whose chart sits in an absolute anchor. */
   chartSheet = false,
+  /** The theme's line widths (themeLineWidths). */
+  lineWidths?: readonly number[],
 ): DrawingSource {
   const doc = parseTree(xml)
   const source: DrawingSource = {
@@ -259,7 +261,7 @@ export function readDrawing(
     const read3d = modelNode && modelPic ? readModel3d(doc, modelNode, model) : null
     const content = mathShape ?? (read3d ? modelPic : undefined) ?? anchor.children.find((c) => OBJECTS.has(c.local))
     if (placed && content && content.local !== "graphicFrame") {
-      const object = readObject(content, { nextId, image, layer, doc, ids }, isDecorative)
+      const object = readObject(content, { nextId, image, layer, doc, ids, lineWidths }, isDecorative)
       if (object) {
         object.anchor = placed.anchor
         if (placed.placement) object.placement = placed.placement

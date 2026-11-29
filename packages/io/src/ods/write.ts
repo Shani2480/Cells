@@ -14,14 +14,15 @@ import { DEFAULT_FONT } from "../xlsx/styles"
 import { formulaToOds, type OdsFormulaContext } from "./formula"
 import { formatToOds } from "./numfmt"
 import { calcextFormat, cfStyleXml, formatsCells, mapCondition, validationXml, type OdsFx } from "./rules-write"
+import { OdsDrawing } from "./draw-write"
 
 /**
  * Saves a workbook as an OpenDocument Spreadsheet (.ods) that LibreOffice, Excel and Google Sheets open: every
  * sheet's values, formulas (in OpenFormula), cell formats and number formats, column widths, row heights, hidden
  * rows, columns and sheets, merged cells, notes, links, named ranges, print areas, frozen panes and the active
- * sheet, conditional formats (as LibreOffice's own rules and as ODF conditions Excel reads) and validation. Charts,
- * pictures, shapes, tables (their ranges stay, as plain cells) and PivotTables aren't part of it: Save asks first, as
- * Excel does ("Some features might be lost").
+ * sheet, conditional formats (as LibreOffice's own rules and as ODF conditions Excel reads), validation, and pictures,
+ * shapes, text boxes, lines and groups (draw-write.ts). Charts, slicers, timelines, tables (their ranges stay, as
+ * plain cells) and PivotTables aren't part of it: Save asks first, as Excel does ("Some features might be lost").
  */
 
 export type OdsSave = {
@@ -37,7 +38,8 @@ const NS =
   `xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" ` +
   `xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" ` +
   `xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" xmlns:tableooo="http://openoffice.org/2009/table" ` +
-  `xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"`
+  `xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" ` +
+  `xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:drawooo="http://openoffice.org/2010/draw"`
 
 const x = (s: string) => escapeXml(s)
 const MIME = "application/vnd.oasis.opendocument.spreadsheet"
@@ -317,12 +319,20 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
 
   const spills = new Map(wb.calc.spillAreas().map((a) => [`${a.sheet},${a.row},${a.col}`, a.range]))
   const sheetsXml: string[] = []
+  const drawing = new OdsDrawing(wb.theme, fontFace)
   for (const [index, sheet] of wb.sheets.entries()) {
     const used = sheet.cells.usedBounds()
     const merges = sheet.merges.all
     const notes = new Map(sheet.annotations.all().map((a) => [`${a.row},${a.col}`, a.value]))
+    // Pictures, shapes and groups: written in the cells they start in, or on the page.
+    const drawn = drawing.sheet(sheet, (r, k) => `${plainSheet(sheet.name)}.${colLetters(k)}${r + 1}`)
     let lastRow = used?.r1 ?? -1
     let lastCol = used?.c1 ?? -1
+    for (const key of drawn.cells.keys()) {
+      const [r, k] = key.split(",").map(Number)
+      lastRow = Math.max(lastRow, r)
+      lastCol = Math.max(lastCol, k)
+    }
     for (const m of merges) {
       lastRow = Math.max(lastRow, m.r1)
       lastCol = Math.max(lastCol, m.c1)
@@ -340,7 +350,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     let xml = `<table:table table:name="${x(sheet.name)}" table:style-name="${tableStyle(sheet.hidden, tab)}"`
     const print = sheet.pageSetup.printArea
     if (print?.length) xml += ` table:print-ranges="${x(print.map((r) => address(sheet.name, r)).join(" "))}"`
-    xml += ">"
+    xml += ">" + drawn.page
 
     // Columns, in runs of the same width and visibility; then the rest of the sheet's.
     const defaultCol = sheet.cols.defaultSize
@@ -427,7 +437,9 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
         const check = checkAt(r, k)
         const extra = check ? ` table:content-validation-name="${check}"` : ""
         const style = withMaps(data?.style, maps, false)
+        const draw = drawn.cells.get(`${r},${k}`) ?? ""
         if (
+          !draw &&
           !data?.value &&
           data?.value !== 0 &&
           data?.value !== false &&
@@ -449,7 +461,11 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
         flush()
         any = true
         if (isCovered) {
-          cells.push(`<table:covered-table-cell${style ? ` table:style-name="${style}"` : ""}${extra}/>`)
+          cells.push(
+            draw
+              ? `<table:covered-table-cell${style ? ` table:style-name="${style}"` : ""}${extra}>${draw}</table:covered-table-cell>`
+              : `<table:covered-table-cell${style ? ` table:style-name="${style}"` : ""}${extra}/>`,
+          )
           continue
         }
         cells.push(
@@ -465,6 +481,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
             note,
             merges.find((m) => m.r0 === r && m.c0 === k),
             linkAt(r, k),
+            draw,
           ),
         )
       }
@@ -545,6 +562,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
       note: ReturnType<typeof notes.get>,
       merge: Range | undefined,
       link: (typeof links)[number] | undefined,
+      draw: string,
     ): string {
       const fmt = styleId ? wb.styles.get(styleId).numberFormat : undefined
       let attrs = (style ? ` table:style-name="${style}"` : "") + extra
@@ -598,7 +616,8 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
             : undefined
         : undefined
       if (value !== undefined && value !== "") inner += odsParagraphs(shown, href)
-      return `<table:table-cell${attrs}>${inner}</table:table-cell>`
+      inner += draw
+      return inner ? `<table:table-cell${attrs}>${inner}</table:table-cell>` : `<table:table-cell${attrs}/>`
     }
   }
 
@@ -615,11 +634,18 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
       : `<table:named-expression table:name="${x(n.name)}" table:base-cell-address="${x(`${sheetRef(wb.sheets[0]?.name ?? "Sheet1")}.$A$1`)}" table:expression="${x(f)}"/>`
   }
 
-  const faceXml = `<office:font-face-decls>${[...faces].map((f) => `<style:font-face style:name="${x(f)}" svg:font-family="${x(/\s/.test(f) ? `'${f}'` : f)}"/>`).join("")}</office:font-face-decls>`
+  // Each face with its kind, so an app without the font picks a like one.
+  const generic = (f: string) =>
+    /mono|courier|consolas|menlo/i.test(f)
+      ? "modern"
+      : /serif|times|georgia|cambria|garamond|book/i.test(f) && !/sans/i.test(f)
+        ? "roman"
+        : "swiss"
+  const faceXml = `<office:font-face-decls>${[...faces].map((f) => `<style:font-face style:name="${x(f)}" svg:font-family="${x(/\s/.test(f) ? `'${f}'` : f)}" style:font-family-generic="${generic(f)}"/>`).join("")}</office:font-face-decls>`
   const content =
     `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content ${NS} office:version="1.3">` +
     faceXml +
-    `<office:automatic-styles>${autoXml.join("")}${tableStyles.join("")}${booleanStyles.size || wantsBoolean ? `<number:boolean-style style:name="NB"><number:boolean/></number:boolean-style>` : ""}${[...dataStyles.values()].map((d) => d.xml).join("")}${cellStyleList.join("")}</office:automatic-styles>` +
+    `<office:automatic-styles>${autoXml.join("")}${tableStyles.join("")}${booleanStyles.size || wantsBoolean ? `<number:boolean-style style:name="NB"><number:boolean/></number:boolean-style>` : ""}${[...dataStyles.values()].map((d) => d.xml).join("")}${cellStyleList.join("")}${drawing.autoStylesXml()}</office:automatic-styles>` +
     `<office:body><office:spreadsheet><table:calculation-settings table:automatic-find-labels="false" table:use-regular-expressions="false" table:use-wildcards="true"/>` +
     (validationList.length ? `<table:content-validations>${validationList.join("")}</table:content-validations>` : "") +
     sheetsXml.join("") +
@@ -634,6 +660,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     `<style:style style:name="Default" style:family="table-cell" style:data-style-name="N0"><style:text-properties style:font-name="${x(defaultFont.name)}" fo:font-size="${defaultFont.size}pt"/></style:style>` +
     cfDataStyles.join("") +
     cfStyleList.join("") +
+    drawing.namedStylesXml() +
     `</office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:margin-top="0.75in" fo:margin-bottom="0.75in" fo:margin-left="0.7in" fo:margin-right="0.7in"/></style:page-layout></office:automatic-styles>` +
     `<office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles></office:document-styles>`
 
@@ -648,6 +675,9 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     ["content.xml", "styles.xml", "meta.xml", "settings.xml"]
       .map((p) => `<manifest:file-entry manifest:full-path="${p}" manifest:media-type="text/xml"/>`)
       .join("") +
+    drawing.files
+      .map((f) => `<manifest:file-entry manifest:full-path="${f.name}" manifest:media-type="${f.mime}"/>`)
+      .join("") +
     `</manifest:manifest>`
 
   const enc = new TextEncoder()
@@ -658,6 +688,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     { name: "styles.xml", data: enc.encode(styles), stored: false },
     { name: "meta.xml", data: enc.encode(meta), stored: false },
     { name: "settings.xml", data: enc.encode(settings), stored: false },
+    ...drawing.files.map((f) => ({ name: f.name, data: f.data, stored: f.mime !== "image/svg+xml" })),
     { name: "META-INF/manifest.xml", data: enc.encode(manifest), stored: false },
   ])
 }
