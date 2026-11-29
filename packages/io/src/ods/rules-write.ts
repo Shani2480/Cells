@@ -119,7 +119,11 @@ export function calcextFormat(
       break
     case "dataBar":
       inner =
-        `<calcext:data-bar calcext:positive-color="${r.color}"${r.gradient ? "" : ` calcext:gradient="false"`}>` +
+        `<calcext:data-bar calcext:positive-color="${r.color}"${r.gradient ? "" : ` calcext:gradient="false"`}` +
+        ` calcext:negative-color="${r.negative === "same" ? r.color : (r.negative?.color ?? "#FF0000")}"` +
+        (r.axis && r.axis !== "automatic" ? ` calcext:axis-position="${r.axis}"` : "") +
+        (r.axisColor ? ` calcext:axis-color="${r.axisColor.color}"` : "") +
+        `>` +
         entry("formatting-entry", r.min, row, fx) +
         entry("formatting-entry", r.max.type === "min" ? { type: "max" } : r.max, row, fx) +
         `</calcext:data-bar>`

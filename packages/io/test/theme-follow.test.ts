@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { OFFICE_THEME, themeColorHex } from "@cells/core"
+import { OFFICE_THEME, themeColorHex, Workbook } from "@cells/core"
 import { readZip } from "@cells/ooxml"
 import { openXlsx, saveXlsx } from "../src"
 
@@ -38,5 +38,96 @@ describe("conditional formats and charts that follow the theme", () => {
       /<dxf><font><color theme="1"\/><\/font><fill><patternFill><bgColor theme="5"\/>/,
     )
     expect(text("xl/charts/chart1.xml")).toContain('<a:schemeClr val="accent1"><a:shade val="76000"/></a:schemeClr>')
+  })
+})
+
+describe("data bars and colour scales in theme colours (Excel 2010's data bar settings too)", () => {
+  const file = () => new Uint8Array(readFileSync(join(__dirname, "fixtures/excel/cf-theme.xlsx")))
+  // A1:A6 a gradient bar in Accent 2 (no border, negative bars in its colour, no axis); B1:B6 a solid bar in Accent 6
+  // 40 % lighter with an Accent 1 border and Accent 4 negative bars; C1:C6 a 3-colour scale in Accent 1, Background 1
+  // and Accent 2 25 % darker; D1:D6 a preset scale in fixed colours.
+  it("reads their colours with tints as links to the theme, and the bars' Excel 2010 settings", async () => {
+    const rules = (await openXlsx(file(), "cf-theme.xlsx")).workbook.sheets[0].conditional.map((e) => e.rule)
+    expect(rules[0]).toMatchObject({
+      color: "#E97132",
+      theme: { theme: 5 },
+      gradient: true,
+      border: null,
+      negative: "same",
+      axis: "none",
+    })
+    expect(rules[1]).toMatchObject({
+      color: "#8DD872",
+      theme: { theme: 9, tint: 0.3999755851924192 },
+      gradient: false,
+      border: { color: "#156082", theme: { theme: 4 } },
+      negative: { color: "#0F9ED5", theme: { theme: 7 } },
+    })
+    expect(rules[2]).toMatchObject({
+      points: [
+        { color: "#156082", theme: { theme: 4 } },
+        { color: "#FFFFFF", theme: { theme: 0 } },
+        { color: "#BE5014", theme: { theme: 5, tint: -0.249977111117893 } },
+      ],
+    })
+    expect(rules[3]).toEqual({
+      kind: "colorScale",
+      points: [
+        { at: { type: "min" }, color: "#FF7128" },
+        { at: { type: "max" }, color: "#FFEF9C" },
+      ],
+    })
+  })
+
+  it("a new theme recolours them; they're written back as links, with the bars' settings", async () => {
+    const read = await openXlsx(file(), "cf-theme.xlsx")
+    const wb = read.workbook
+    wb.transact([{ kind: "theme", theme: FACET }], { label: "Theme" })
+    const rules = wb.sheets[0].conditional.map((e) => e.rule) as Record<string, unknown>[]
+    expect(rules[0].color).toBe("#54A021")
+    expect((rules[1].border as { color: string }).color).toBe("#90C226")
+    expect((rules[2].points as { color: string }[]).map((p) => p.color)).toEqual([
+      "#90C226",
+      "#FFFFFF",
+      themeColorHex({ theme: 5, tint: -0.249977111117893 }, FACET),
+    ])
+    // The fixed colours stay.
+    expect((rules[3].points as { color: string }[])[0].color).toBe("#FF7128")
+    const entries = await readZip(await saveXlsx(wb, { source: read.source }))
+    const sheet = new TextDecoder().decode(entries.find((e) => e.name === "xl/worksheets/sheet1.xml")!.data)
+    expect(sheet).toContain('<color theme="9" tint="0.3999755851924192"/>')
+    expect(sheet).toContain('<color theme="4"/><color theme="0"/><color theme="5" tint="-0.249977111117893"/>')
+    expect(sheet).toMatch(
+      /<x14:dataBar minLength="0" maxLength="100" border="1" gradient="0" negativeBarBorderColorSameAsPositive="0" axisPosition="none"><x14:cfvo type="min"\/><x14:cfvo type="max"\/><x14:borderColor theme="4"\/><x14:negativeFillColor theme="7"\/>/,
+    )
+    // One set of Excel 2010 rules: the file's own aren't kept beside Cells'.
+    expect(sheet.match(/<x14:conditionalFormattings>/g)).toHaveLength(1)
+    const back = (await openXlsx(await saveXlsx(wb), "back.xlsx")).workbook.sheets[0].conditional.map((e) => e.rule)
+    expect(back).toEqual(rules)
+  })
+
+  it("Cells' own data bars are written as Excel 2010's: automatic ends, a gradient's border, red negative bars", async () => {
+    const wb = new Workbook()
+    const sheet = wb.sheets[0]
+    sheet.conditional.push({
+      id: 1,
+      ranges: [{ r0: 0, c0: 0, r1: 5, c1: 0 }],
+      stopIfTrue: false,
+      rule: {
+        kind: "dataBar",
+        min: { type: "automatic" },
+        max: { type: "automatic" },
+        color: "#638EC6",
+        gradient: true,
+      },
+    })
+    const entries = await readZip(await saveXlsx(wb))
+    const xml = new TextDecoder().decode(entries.find((e) => e.name === "xl/worksheets/sheet1.xml")!.data)
+    expect(xml).toContain('<dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar>')
+    expect(xml).toContain(
+      '<x14:dataBar minLength="0" maxLength="100" border="1" negativeBarBorderColorSameAsPositive="0"><x14:cfvo type="autoMin"/><x14:cfvo type="autoMax"/><x14:borderColor rgb="FF638EC6"/><x14:negativeFillColor rgb="FFFF0000"/><x14:negativeBorderColor rgb="FFFF0000"/><x14:axisColor rgb="FF000000"/></x14:dataBar>',
+    )
+    const back = (await openXlsx(await saveXlsx(wb), "back.xlsx")).workbook.sheets[0].conditional[0].rule
+    expect(back).toMatchObject({ min: { type: "automatic" }, max: { type: "automatic" }, gradient: true })
   })
 })

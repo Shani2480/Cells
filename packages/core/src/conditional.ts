@@ -9,7 +9,7 @@ import { parseFormula } from "./formula/parser"
 import { isMatrix, isRef, type Area, type Scalar } from "./formula/types"
 import type { Sheet } from "./sheet"
 import { themed, type Border, type CellStyle } from "./styles"
-import type { Theme } from "./theme"
+import { themeColorHex, type Theme, type ThemeColorRef } from "./theme"
 import { isError, type CellValue } from "./values"
 
 /**
@@ -84,9 +84,27 @@ export type CFRule =
   | { kind: "errors"; errors: boolean; style: CFStyle }
   /** "Use a formula": written for the top-left cell of the first range, relative references follow each cell. */
   | { kind: "expression"; formula: string; style: CFStyle }
-  | { kind: "colorScale"; points: { at: CFThreshold; color: string }[] }
-  | { kind: "dataBar"; min: CFThreshold; max: CFThreshold; color: string; gradient: boolean }
+  | { kind: "colorScale"; points: ({ at: CFThreshold } & CFColor)[] }
+  | ({
+      kind: "dataBar"
+      min: CFThreshold
+      max: CFThreshold
+      gradient: boolean
+      /** The bar's border (Excel 2010); undefined: a gradient bar's own colour, none for a solid one. */
+      border?: CFColor | null
+      /** Bars of negative numbers: their fill (and border) colour, or the positive bars' ("same"). Undefined: red. */
+      negative?: CFColor | "same"
+      /** Where the axis goes: automatic (at zero, when there are negative numbers), the cell's middle, or none. */
+      axis?: "automatic" | "middle" | "none"
+      axisColor?: CFColor
+    } & CFColor)
   | { kind: "iconSet"; set: IconSetName; reverse: boolean; thresholds: CFThreshold[]; showValue: boolean }
+
+/**
+ * A colour scale's or data bar's colour: as shown, and the theme colour it is (from a file), which a new theme
+ * redraws, as Excel's does.
+ */
+export type CFColor = { color: string; theme?: ThemeColorRef }
 
 export type CFEntry = { id: number; ranges: Range[]; rule: CFRule; stopIfTrue: boolean }
 
@@ -96,7 +114,16 @@ export type CFResult = {
   /** Colour scale fill (over any fill). */
   fill?: string
   /** Data bar: from `start` to `end` (shares of the cell width); negative bars go left of the axis. */
-  bar?: { start: number; end: number; axis: number | null; color: string; gradient: boolean; negative: boolean }
+  bar?: {
+    start: number
+    end: number
+    axis: number | null
+    color: string
+    gradient: boolean
+    negative: boolean
+    border: string | null
+    axisColor: string
+  }
   icon?: { set: IconSetName; index: number; count: number }
   /** The icon set hides the number. */
   hideValue?: boolean
@@ -558,43 +585,29 @@ export class ConditionalEval {
         // Automatic (Excel 2010): the bars start at zero unless every number is on one side of it.
         const lo = this.threshold(rule.min, s, e, Math.min(0, s.min))
         const hi = this.threshold(rule.max, s, e, Math.max(0, s.max))
-        if (hi <= lo)
-          return {
-            bar: {
-              start: 0,
-              end: value > lo ? 1 : 0,
-              axis: null,
-              color: rule.color,
-              gradient: rule.gradient,
-              negative: false,
-            },
-          }
+        const negativeColor = rule.negative === "same" ? rule.color : (rule.negative?.color ?? "#FF0000")
+        const border = rule.border === undefined ? (rule.gradient ? rule.color : null) : (rule.border?.color ?? null)
+        const look = (negative: boolean) => ({
+          color: negative ? negativeColor : rule.color,
+          gradient: rule.gradient,
+          negative,
+          border: border && negative ? negativeColor : border,
+          axisColor: rule.axisColor?.color ?? "#000000",
+        })
+        if (hi <= lo) return { bar: { start: 0, end: value > lo ? 1 : 0, axis: null, ...look(false) } }
         const v = Math.min(hi, Math.max(lo, value))
-        if (lo < 0 && hi > 0) {
-          const axis = -lo / (hi - lo)
-          const at = (v - lo) / (hi - lo)
+        const axisAt = rule.axis ?? "automatic"
+        if (axisAt === "middle" || (axisAt === "automatic" && lo < 0 && hi > 0)) {
+          // The middle: as far each way as the larger side reaches.
+          const reach = Math.max(Math.abs(lo), Math.abs(hi))
+          const axis = axisAt === "middle" ? 0.5 : -lo / (hi - lo)
+          const at = axisAt === "middle" ? 0.5 + v / (2 * reach || 1) : (v - lo) / (hi - lo)
           const negative = v < 0
-          return {
-            bar: {
-              start: negative ? at : axis,
-              end: negative ? axis : at,
-              axis,
-              color: negative ? "#FF0000" : rule.color,
-              gradient: rule.gradient,
-              negative,
-            },
-          }
+          return { bar: { start: negative ? at : axis, end: negative ? axis : at, axis, ...look(negative) } }
         }
-        return {
-          bar: {
-            start: 0,
-            end: (v - lo) / (hi - lo),
-            axis: null,
-            color: rule.color,
-            gradient: rule.gradient,
-            negative: false,
-          },
-        }
+        // With no axis, a negative number's bar runs from the left too, in the negative bars' colour.
+        const below = v < 0 && rule.axis === "none"
+        return { bar: { start: 0, end: (v - lo) / (hi - lo), axis: null, ...look(below), negative: false } }
       }
       case "iconSet": {
         if (!isNumber(value)) return null
@@ -649,12 +662,27 @@ function cellIs(op: CellIsOperator, value: CellValue | undefined, a: Scalar, b: 
 }
 
 /**
- * A new theme for the rules' formats: a font, fill or border in a theme colour (from a file) takes the theme's
- * colour, as Excel's does. Rules change in place; nothing else does.
+ * A new theme for the rules' formats: a font, fill or border in a theme colour (from a file), and a colour scale's or
+ * data bar's theme colours, take the theme's colour, as Excel's do. Rules change in place; nothing else does.
  */
 export function rethemeConditional(entries: CFEntry[], theme: Theme) {
   for (const entry of entries) {
     const rule = entry.rule
+    const color = <T extends CFColor>(c: T): T =>
+      c.theme && themeColorHex(c.theme, theme) !== c.color ? { ...c, color: themeColorHex(c.theme, theme) } : c
+    if (rule.kind === "colorScale") {
+      entry.rule = { ...rule, points: rule.points.map(color) }
+      continue
+    }
+    if (rule.kind === "dataBar") {
+      entry.rule = {
+        ...color(rule),
+        ...(rule.border ? { border: color(rule.border) } : {}),
+        ...(rule.negative && rule.negative !== "same" ? { negative: color(rule.negative) } : {}),
+        ...(rule.axisColor ? { axisColor: color(rule.axisColor) } : {}),
+      }
+      continue
+    }
     if (!("style" in rule) || !rule.style) continue
     const next = themed(rule.style as CellStyle, theme)
     if (next) entry.rule = { ...rule, style: next as CFStyle } as CFRule

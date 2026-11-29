@@ -3,6 +3,7 @@ import {
   ConditionalEval,
   clearRulesIn,
   dateSerial,
+  OFFICE_THEME,
   defaultIconThresholds,
   parseCell,
   parseInput,
@@ -164,6 +165,66 @@ describe("conditional formatting rules", () => {
     const a3 = ev.at(2, 0)!.bar!
     expect(a3.negative).toBe(true)
     expect([a3.start, a3.end]).toEqual([0, 1 / 3])
+  })
+
+  it("data bars: a gradient's border, red negative bars unless set, the axis in the middle or none", () => {
+    const wb = book({ A1: "10", A2: "5", A3: "-5" })
+    const bar = (extra: Partial<Extract<CFRule, { kind: "dataBar" }>>) => {
+      wb.sheets[0].conditional = []
+      rule(wb, "A1:A3", {
+        kind: "dataBar",
+        min: { type: "automatic" },
+        max: { type: "automatic" },
+        color: "#638EC6",
+        gradient: true,
+        ...extra,
+      })
+      const ev = new ConditionalEval(wb.sheets, 0, TODAY)
+      return [0, 1, 2].map((r) => ev.at(r, 0)!.bar!)
+    }
+    // Excel's defaults: a gradient bar has a border in its colour; negative bars are red, with a red border.
+    let [a1, , a3] = bar({})
+    expect([a1.border, a3.color, a3.border, a3.axisColor]).toEqual(["#638EC6", "#FF0000", "#FF0000", "#000000"])
+    expect(bar({ gradient: false })[0].border).toBeNull()
+    expect(bar({ negative: "same", border: { color: "#112233" } })[2]).toMatchObject({
+      color: "#638EC6",
+      border: "#638EC6",
+    })
+    // The axis in the middle: each side as long as the larger reaches.
+    ;[a1, , a3] = bar({ axis: "middle" })
+    expect([a1.axis, a1.start, a1.end]).toEqual([0.5, 0.5, 1])
+    expect([a3.start, a3.end]).toEqual([0.25, 0.5])
+    // No axis: every bar from the left, negative numbers' in their colour.
+    ;[a1, , a3] = bar({ axis: "none", negative: { color: "#00FF00" } })
+    expect([a1.axis, a1.start, a1.end]).toEqual([null, 0, 1])
+    expect([a3.start, a3.end, a3.color, a3.negative]).toEqual([0, 0, "#00FF00", false])
+  })
+
+  it("a new theme recolours a colour scale's and data bar's theme colours", () => {
+    const wb = book({ A1: "1" })
+    rule(wb, "A1", {
+      kind: "colorScale",
+      points: [
+        { at: { type: "min" }, color: "#156082", theme: { theme: 4 } },
+        { at: { type: "max" }, color: "#FFEF9C" },
+      ],
+    })
+    rule(wb, "A1", {
+      kind: "dataBar",
+      min: { type: "min" },
+      max: { type: "max" },
+      color: "#E97132",
+      theme: { theme: 5 },
+      gradient: false,
+      negative: { color: "#156082", theme: { theme: 4 } },
+    })
+    const theme = { ...OFFICE_THEME, colors: { ...OFFICE_THEME.colors, accent1: "90C226", accent2: "54A021" } }
+    wb.transact([{ kind: "theme", theme }], { label: "Theme" })
+    const [scale, bars] = wb.sheets[0].conditional.map((e) => e.rule) as Record<string, unknown>[]
+    expect((scale.points as { color: string }[]).map((p) => p.color)).toEqual(["#90C226", "#FFEF9C"])
+    expect([bars.color, (bars.negative as { color: string }).color]).toEqual(["#54A021", "#90C226"])
+    wb.undo()
+    expect(wb.sheets[0].conditional[1].rule).toMatchObject({ color: "#E97132" })
   })
 
   it("icon sets split the range at 33% and 67%", () => {

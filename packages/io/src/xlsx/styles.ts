@@ -2,6 +2,7 @@ import type {
   Border,
   BorderStyle,
   CellStyle,
+  CFColor,
   CFStyle,
   CustomTableStyle,
   FontScheme,
@@ -119,6 +120,15 @@ export class StylesIn {
       size: Number(at(kid(f0, "sz"), "val") ?? DEFAULT_FONT.size),
       color: this.color(kid(f0, "color")),
     }
+  }
+
+  /** A colour scale's or data bar's colour: as shown ("#RRGGBB"), and its theme colour when it is one. */
+  cfColor(n: XNode | undefined): CFColor | null {
+    const hex = this.color(n)
+    if (!hex) return null
+    const ref = themeRef(n)
+    const color = "#" + hex.replace(/^#/, "").slice(-6).toUpperCase()
+    return ref ? { color, theme: ref } : { color }
   }
 
   private color(n: XNode | undefined): string | null {

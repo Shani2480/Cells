@@ -816,7 +816,7 @@ tablet, a real AI model, and Inkspire's side of the shared features.
   and a chart's theme colours such as Change Colors' Monochromatic palette, are kept as links: redrawn with a new
   theme, written back as links; tint and shade drawn as Excel draws them, checked against real Excel). Not yet: a
   chart's fixed colour with Excel's darker/lighter changes (`srgbClr` with `lumMod`) is drawn as the colour alone;
-  data bar and colour scale colours stay as read; Custom Format… for a rule isn't built.
+  Custom Format… for a rule isn't built. (Data bar and colour scale colours follow the theme since Phase 10.)
 - ✅ 8. Several workbooks at once: ✅ on Android and in a browser the window keeps several workbooks: New and Open add
   one (an untouched new workbook is replaced, as in Excel), a file already open is shown instead of read again, Close
   closes the one shown; the workbook's name at the top (title bar, or the phone's top bar with a sheet from the
@@ -905,7 +905,16 @@ included, on-device and opt-in.
   Excel's 42 styles under Office, Frosted Glass and Glossy effects, Cells' saved file drawn by Excel 365 the same as
   Excel's own; Cells' drawing alongside (same gradients and outlines). Limits: thick-thin lines are drawn as two
   equal lines; bevels, reflections and 3-D still show in Excel only; an .ods saves the theme fill as its colour.
-  ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
+  ✅ b. data bar and colour scale colours follow the theme: read with their tints (which were dropped) as links to
+  the theme, redrawn by a new theme and written back as links; with them Excel 2010's data bar settings (x14) are
+  read and written: solid or gradient, border, negative bars' colour (or the bars'), axis automatic, in the middle
+  or none, its colour, automatic ends. Cells' own bars were saved without them (Excel showed them as 2007 bars: no
+  negative bars or axis, a solid one as a gradient) and the automatic maximum was written as the minimum; both
+  fixed. LibreOffice's negative and axis colours and axis place are read and written too. Checked in Excel 365:
+  its own theme-coloured bars and scales re-saved by Cells read back with the same theme colours, tints, fills,
+  borders, negative colours and axes, and draw the same; Cells' gallery bars open as Excel 2010 bars. Limits: an
+  .xlsb's Excel 2010 bar settings aren't read (its bars open as Excel 2007's); the bars' shortest and longest
+  lengths stay Excel's (0 and 100 %). ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
   as Excel draws it; ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).
 - ⬜ 4. Equations: ⬜ a. a bundled math font (STIX Two Math), Normal Text, the equation's font size and alignment;
   ⬜ b. Unicode and LaTeX input (Convert › Unicode / LaTeX, Office's AutoCorrect math); ⬜ c. editing the built-up

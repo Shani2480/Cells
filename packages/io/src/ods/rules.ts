@@ -382,6 +382,16 @@ function calcextRule(c: XNode, ranges: readonly Range[], styleOf: CFStyleOf): CF
         max: max ? threshold(max, null, to) : { type: "max" },
         color: color(at(c, "positive-color", NS_CALC), "#638EC6"),
         gradient: at(c, "gradient", NS_CALC) !== "false",
+        // LibreOffice's negative bars and axis (red and black unless set; the axis automatic).
+        ...(at(c, "negative-color", NS_CALC) && color(at(c, "negative-color", NS_CALC), "#FF0000") !== "#FF0000"
+          ? { negative: { color: color(at(c, "negative-color", NS_CALC), "#FF0000") } }
+          : {}),
+        ...(at(c, "axis-position", NS_CALC) === "middle" || at(c, "axis-position", NS_CALC) === "none"
+          ? { axis: at(c, "axis-position", NS_CALC) as "middle" | "none" }
+          : {}),
+        ...(at(c, "axis-color", NS_CALC) && color(at(c, "axis-color", NS_CALC), "#000000") !== "#000000"
+          ? { axisColor: { color: color(at(c, "axis-color", NS_CALC), "#000000") } }
+          : {}),
       }
     }
     case "icon-set": {

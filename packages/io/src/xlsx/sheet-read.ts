@@ -13,6 +13,7 @@ import {
   type CellData,
   type CellValue,
   type ConsolidateSettings,
+  type CFColor,
   type CFEntry,
   type CFRule,
   type CFThreshold,
@@ -213,6 +214,8 @@ export async function readSheet(xml: string, ctx: SheetReadContext): Promise<She
   let sawPageSetup = false
   let dynamic = false
   const conditional: XDoc[] = []
+  // Excel 2010's data bar settings (solid fill, border, negative bars, axis) in extLst, by the rule's id.
+  const bars = new Map<string, XNode>()
   const keptConditional: string[] = []
   const rowExtras = new Map<number, string>()
   const colExtras = new Map<number, string>()
@@ -466,6 +469,15 @@ export async function readSheet(xml: string, ctx: SheetReadContext): Promise<She
         }
       }
       if (local === "extLst") {
+        const lst = parseFragment(source, rootTag).root
+        for (const ext of kids(lst, "ext"))
+          for (const cfs of kids(ext, "conditionalFormattings"))
+            for (const cf of kids(cfs, "conditionalFormatting"))
+              for (const rule of kids(cf, "cfRule")) {
+                const id = at(rule, "id")
+                const bar = kid(rule, "dataBar")
+                if (id && bar && at(rule, "type") === "dataBar") bars.set(id, bar)
+              }
         const ext = readValidationExt(dropConditionalExt(source), rootTag)
         sheet.validations.push(...ext.entries)
         source = ext.rest
@@ -607,7 +619,7 @@ export async function readSheet(xml: string, ctx: SheetReadContext): Promise<She
     if (!ranges.length) continue
     const unknown: string[] = []
     for (const r of kids(cf, "cfRule")) {
-      const rule = readRule(r, ctx.styles, warnings)
+      const rule = readRule(r, ctx.styles, warnings, bars)
       if (!rule) {
         unknown.push(raw(doc, r))
         continue
@@ -654,7 +666,7 @@ export function needsApostrophe(text: string): boolean {
 
 /** Drops the x14 conditional formats from extLst: Cells writes its own rules, and Excel would show both. */
 function dropConditionalExt(source: string): string {
-  const out = source.replace(/<(\w+:)?ext\b[^>]*\{78C0D931-6437-407d-A8EE-F0AAD8E25EB1\}[\s\S]*?<\/\1?ext>/gi, "")
+  const out = source.replace(/<(\w+:)?ext\b[^>]*\{78C0D931-6437-407d-A8EE-F0AA[0-9A-F]{8}\}[\s\S]*?<\/\1?ext>/gi, "")
   return /<(\w+:)?ext\b/.test(out) ? out : ""
 }
 
@@ -821,7 +833,12 @@ function threshold(n: XNode): CFThreshold {
     : { type: t }
 }
 
-function readRule(r: XNode, styles: StylesIn | null, warnings: string[]): CFRule | null {
+function readRule(
+  r: XNode,
+  styles: StylesIn | null,
+  warnings: string[],
+  bars: ReadonlyMap<string, XNode> = new Map(),
+): CFRule | null {
   const type = at(r, "type")
   const dxf = at(r, "dxfId")
   const style = dxf !== undefined && styles ? styles.dxfStyle(Number(dxf)) : {}
@@ -875,19 +892,44 @@ function readRule(r: XNode, styles: StylesIn | null, warnings: string[]): CFRule
       const cs = kid(r, "colorScale")
       const cfvos = kids(cs, "cfvo")
       const colors = kids(cs, "color")
-      const points = cfvos.map((c, i) => ({ at: threshold(c), color: colorOf(colors[i], styles) ?? "#FFFFFF" }))
+      const points = cfvos.map((c, i) => ({
+        at: threshold(c),
+        ...(cfColor(colors[i], styles) ?? { color: "#FFFFFF" }),
+      }))
       return points.length >= 2 ? { kind: "colorScale", points } : null
     }
     case "dataBar": {
       const db = kid(r, "dataBar")
       const cfvos = kids(db, "cfvo")
-      return {
+      const rule: CFRule = {
         kind: "dataBar",
         min: cfvos[0] ? threshold(cfvos[0]) : { type: "min" },
         max: cfvos[1] ? threshold(cfvos[1]) : { type: "max" },
-        color: colorOf(kid(db, "color"), styles) ?? "#638EC6",
+        ...(cfColor(kid(db, "color"), styles) ?? { color: "#638EC6" }),
         gradient: true,
       }
+      // Excel 2010's settings, in extLst under the rule's id; without them the bar is Excel 2007's (no border or axis).
+      const id = kid(kid(kid(r, "extLst"), "ext"), "id")?.text.trim()
+      const x14 = id ? bars.get(id) : undefined
+      if (!x14) return { ...rule, border: null, axis: "none" }
+      const x14cfvos = kids(x14, "cfvo")
+      const auto = (n: XNode | undefined, t: CFThreshold): CFThreshold =>
+        at(n, "type") === "autoMin" || at(n, "type") === "autoMax" ? { type: "automatic" } : t
+      rule.min = auto(x14cfvos[0], rule.min)
+      rule.max = auto(x14cfvos[1], rule.max)
+      rule.gradient = at(x14, "gradient") !== "0"
+      rule.border =
+        at(x14, "border") === "1" ? (cfColor(kid(x14, "borderColor"), styles) ?? { color: rule.color }) : null
+      if (at(x14, "negativeBarColorSameAsPositive") === "1") rule.negative = "same"
+      else {
+        const negative = cfColor(kid(x14, "negativeFillColor"), styles)
+        if (negative) rule.negative = negative
+      }
+      const axis = at(x14, "axisPosition")
+      if (axis === "none" || axis === "middle") rule.axis = axis
+      const axisColor = cfColor(kid(x14, "axisColor"), styles)
+      if (axisColor && axisColor.color !== "#000000") rule.axisColor = axisColor
+      return rule
     }
     case "iconSet": {
       const is = kid(r, "iconSet")
@@ -907,15 +949,12 @@ function readRule(r: XNode, styles: StylesIn | null, warnings: string[]): CFRule
   return null
 }
 
-function colorOf(n: XNode | undefined, styles: StylesIn | null): string | null {
+/** A colour scale's or data bar's colour, with its tint, and its theme colour when it is one. */
+function cfColor(n: XNode | undefined, styles: StylesIn | null): CFColor | null {
   if (!n) return null
+  if (styles) return styles.cfColor(n)
   const rgb = at(n, "rgb")
-  if (rgb) return "#" + rgb.slice(-6).toUpperCase()
-  if (styles) {
-    const theme = at(n, "theme")
-    if (theme !== undefined) return "#" + (styles.theme[Number(theme)] ?? "000000").toUpperCase()
-  }
-  return null
+  return rgb ? { color: "#" + rgb.slice(-6).toUpperCase() } : null
 }
 
 const truthy = (v: string | undefined) => v === "1" || v === "true"

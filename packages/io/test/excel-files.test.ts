@@ -35,7 +35,12 @@ describe.each(["budget", "formats", "conditional", "layout", "protected"])("Exce
     read.workbook.sheets.forEach((s, i) => {
       const o = original.sheets[i]
       expect(s.merges.all).toEqual(o.merges.all)
-      expect(s.conditional).toEqual(o.conditional)
+      // Cells then wrote no Excel 2010 data bar settings, so Excel kept the bars as Excel 2007's: no border or axis.
+      expect(s.conditional).toEqual(
+        o.conditional.map((e) =>
+          e.rule.kind === "dataBar" ? { ...e, rule: { ...e.rule, border: null, axis: "none" } } : e,
+        ),
+      )
       expect(s.annotations.all()).toEqual(o.annotations.all())
       expect(s.protection).toEqual(o.protection)
       expect(s.tabColor).toEqual(o.tabColor)

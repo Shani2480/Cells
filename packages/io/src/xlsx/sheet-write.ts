@@ -20,6 +20,7 @@ import {
   type CellData,
   type CellValue,
   type CFEntry,
+  type CFColor,
   type CFRule,
   type CFThreshold,
   type Range,
@@ -145,6 +146,8 @@ export function writeSheet(ctx: SheetWriteContext): SheetWritten {
   const xf = (id: number) => (id ? styles.xf(id, styleTable.get(id)) : 0)
   let dynamic = false
 
+  const conditional = conditionalXml(sheet.conditional, styles, ctx.source?.keptConditional ?? [], ctx.index)
+
   // ── sheetData, band by band (the store is column-major in 1,024-row chunks) ──
   const bounds = sheet.cells.usedBounds()
   const special = specialRows(sheet, ctx.source?.rowExtras)
@@ -249,7 +252,7 @@ export function writeSheet(ctx: SheetWriteContext): SheetWritten {
     mergeCells: sheet.merges.size
       ? `<mergeCells count="${sheet.merges.size}">${sheet.merges.all.map((m) => `<mergeCell ref="${rangeRef(m)}"/>`).join("")}</mergeCells>`
       : "",
-    conditionalFormatting: conditionalXml(sheet.conditional, styles, ctx.source?.keptConditional ?? []),
+    conditionalFormatting: conditional.xml,
     dataValidations: validationsXml(sheet.validations, rangeRef),
     hyperlinks: hyperlinksXml(sheet.hyperlinks, ctx.hyperlinkRels ?? [], rangeRef),
     customSheetViews: ctx.customSheetViews ?? "",
@@ -296,6 +299,7 @@ export function writeSheet(ctx: SheetWriteContext): SheetWritten {
     if (extLst) extLst.xml = withoutExts(extLst.xml, uris)
   }
   const validationExt =
+    conditional.ext +
     validationExtXml(sheet.validations, rangeRef) +
     sparklineExtXml(sheet.sparklines) +
     (ctx.slicers?.pivotRelId ? sheetPivotSlicersExt(ctx.slicers.pivotRelId) : "") +
@@ -477,8 +481,9 @@ export const DATE_FORMULAS: Record<string, (a: string) => string> = {
 const quote = (text: string) => `"${text.replace(/"/g, '""')}"`
 const f = (text: string) => `<formula>${escapeXmlText(formulaToFile("=" + text))}</formula>`
 
-function cfvo(t: CFThreshold): string {
-  const type = t.type === "automatic" ? "min" : t.type
+/** A threshold; automatic is written as the lowest or highest value (`end`), with Excel 2010's own in extLst. */
+function cfvo(t: CFThreshold, end: "min" | "max" = "min"): string {
+  const type = t.type === "automatic" ? end : t.type
   const val =
     type === "min" || type === "max"
       ? undefined
@@ -488,10 +493,54 @@ function cfvo(t: CFThreshold): string {
   return `<cfvo${attrText({ type, val })}/>`
 }
 
+const URI_CF_RULE = "{B025F937-C7B1-47D3-B67F-A62EFF666E3E}"
+const URI_CF_SHEET = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+const NS_X14 = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+
+/** A colour scale's or data bar's colour: its theme colour when it is one (so Excel's follows the theme too). */
+const cfColorXml = (tag: string, c: CFColor) =>
+  c.theme
+    ? `<${tag} theme="${c.theme.theme}"${c.theme.tint ? ` tint="${c.theme.tint}"` : ""}/>`
+    : `<${tag} rgb="${argb(c.color)}"/>`
+
+/** A data bar's Excel 2010 settings (x14:cfRule): automatic ends, solid fill, border, negative bars and axis. */
+function dataBarExt(rule: Extract<CFRule, { kind: "dataBar" }>, id: string, sqref: string): string {
+  const x14cfvo = (t: CFThreshold, end: "Min" | "Max") => {
+    if (t.type === "automatic") return `<x14:cfvo type="auto${end}"/>`
+    if (t.type === "min" || t.type === "max") return `<x14:cfvo type="${t.type}"/>`
+    const value = t.type === "formula" ? formulaToFile("=" + (t.value ?? "0")).replace(/^=/, "") : (t.value ?? "0")
+    return `<x14:cfvo type="${t.type}"><xm:f>${escapeXmlText(value)}</xm:f></x14:cfvo>`
+  }
+  const border =
+    rule.border === undefined ? (rule.gradient ? { color: rule.color, theme: rule.theme } : null) : rule.border
+  const same = rule.negative === "same"
+  const negative = rule.negative === "same" ? null : (rule.negative ?? { color: "#FF0000" })
+  const attrs = attrText({
+    minLength: "0",
+    maxLength: "100",
+    border: border ? "1" : undefined,
+    gradient: rule.gradient ? undefined : "0",
+    negativeBarColorSameAsPositive: same ? "1" : undefined,
+    negativeBarBorderColorSameAsPositive: border && !same ? "0" : undefined,
+    axisPosition: rule.axis && rule.axis !== "automatic" ? rule.axis : undefined,
+  })
+  const colors =
+    (border ? cfColorXml("x14:borderColor", border) : "") +
+    (negative ? cfColorXml("x14:negativeFillColor", negative) : "") +
+    (negative && border ? cfColorXml("x14:negativeBorderColor", negative) : "") +
+    cfColorXml("x14:axisColor", rule.axisColor ?? { color: "#000000" })
+  return (
+    `<x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">` +
+    `<x14:cfRule type="dataBar" id="${id}"><x14:dataBar${attrs}>${x14cfvo(rule.min, "Min")}${x14cfvo(rule.max, "Max")}${colors}</x14:dataBar></x14:cfRule>` +
+    `<xm:sqref>${escapeXml(sqref)}</xm:sqref></x14:conditionalFormatting>`
+  )
+}
+
 function ruleXml(
   rule: CFRule,
   at: string,
   styles: StylesOut,
+  barId?: string,
 ): { attrs: Record<string, string | number | boolean | undefined>; body: string } {
   const dxf = "style" in rule && rule.style ? styles.dxf(rule.style) : undefined
   switch (rule.kind) {
@@ -545,37 +594,60 @@ function ruleXml(
         attrs: { type: "colorScale" },
         body:
           `<colorScale>${rule.points.map((p) => cfvo(p.at)).join("")}` +
-          `${rule.points.map((p) => `<color rgb="${argb(p.color)}"/>`).join("")}</colorScale>`,
+          `${rule.points.map((p) => cfColorXml("color", p)).join("")}</colorScale>`,
       }
     case "dataBar":
+      // Excel 2010's settings go in the sheet's extLst under this id (see dataBarExt).
       return {
         attrs: { type: "dataBar" },
-        body: `<dataBar>${cfvo(rule.min)}${cfvo(rule.max)}<color rgb="${argb(rule.color)}"/></dataBar>`,
+        body:
+          `<dataBar>${cfvo(rule.min)}${cfvo(rule.max, "max")}${cfColorXml("color", rule)}</dataBar>` +
+          (barId
+            ? `<extLst><ext uri="${URI_CF_RULE}" xmlns:x14="${NS_X14}"><x14:id>${barId}</x14:id></ext></extLst>`
+            : ""),
       }
     case "iconSet":
       return {
         attrs: { type: "iconSet" },
         body:
           `<iconSet${attrText({ iconSet: rule.set, showValue: rule.showValue ? undefined : "0", reverse: rule.reverse })}>` +
-          `<cfvo type="percent" val="0"/>${rule.thresholds.map(cfvo).join("")}</iconSet>`,
+          `<cfvo type="percent" val="0"/>${rule.thresholds.map((t) => cfvo(t)).join("")}</iconSet>`,
       }
   }
 }
 
-function conditionalXml(entries: readonly CFEntry[], styles: StylesOut, kept: readonly string[]): string {
+/** The sheet's conditional formats, and the Excel 2010 extension its data bars need (an `ext` element, or ""). */
+function conditionalXml(
+  entries: readonly CFEntry[],
+  styles: StylesOut,
+  kept: readonly string[],
+  sheetIndex: number,
+): { xml: string; ext: string } {
   let out = ""
+  let ext = ""
   let priority = 1
   for (const e of entries) {
     if (!e.ranges.length) continue
     const first = e.ranges[0]
     const at = ref(first.r0, first.c0)
-    const { attrs, body } = ruleXml(e.rule, at, styles)
+    // An id of the GUID form Excel uses, unique in the workbook.
+    const barId =
+      e.rule.kind === "dataBar"
+        ? `{0000CE11-0000-4000-8000-${(sheetIndex * 65536 + priority).toString(16).toUpperCase().padStart(12, "0")}}`
+        : undefined
+    if (e.rule.kind === "dataBar") ext += dataBarExt(e.rule, barId!, e.ranges.map(rangeRef).join(" "))
+    const { attrs, body } = ruleXml(e.rule, at, styles, barId)
     const rule = `<cfRule${attrText({ ...attrs, priority: priority++, stopIfTrue: e.stopIfTrue })}${body ? `>${body}</cfRule>` : "/>"}`
     out += `<conditionalFormatting sqref="${escapeXml(e.ranges.map(rangeRef).join(" "))}">${rule}</conditionalFormatting>`
   }
   for (const k of kept)
     out += k.replace(/(<(?:\w+:)?cfRule\b[^>]*?\bpriority=")\d+"/g, (_, head: string) => `${head}${priority++}"`)
-  return out
+  return {
+    xml: out,
+    ext: ext
+      ? `<ext uri="${URI_CF_SHEET}" xmlns:x14="${NS_X14}"><x14:conditionalFormattings>${ext}</x14:conditionalFormattings></ext>`
+      : "",
+  }
 }
 
 /** sheetPr with Outline Settings' outlinePr (only when a summary isn't in Excel's default place), or null for none. */

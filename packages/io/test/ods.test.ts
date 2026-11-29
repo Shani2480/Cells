@@ -105,8 +105,17 @@ describe(".ods (OpenDocument Spreadsheet)", () => {
 // it, rules-excel.ods Excel's own Save As .ods.
 describe(".ods conditional formats and validation", () => {
   /** A rule set with its style's fields in one order, so files that list them differently compare. */
+  // An ODF data bar has no border of its own to say (LibreOffice draws its own), so it's left out here.
   const rules = (wb: Workbook) =>
-    wb.sheets.map((s) => s.conditional.map((e) => JSON.stringify({ ranges: e.ranges, rule: sorted(e.rule) })).sort())
+    wb.sheets.map((s) =>
+      s.conditional
+        .map((e) => {
+          const rule = { ...e.rule } as Record<string, unknown>
+          if (rule.kind === "dataBar") delete rule.border
+          return JSON.stringify({ ranges: e.ranges, rule: sorted(rule) })
+        })
+        .sort(),
+    )
   const sorted = (v: unknown): unknown =>
     Array.isArray(v)
       ? v.map(sorted)

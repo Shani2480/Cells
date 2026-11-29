@@ -398,23 +398,22 @@ function drawBar(p: CellPainter, rect: Rect, bar: NonNullable<CFResult["bar"]>, 
   const color = paint(bar.color)
   if (x1 - x0 >= 1) {
     if (bar.gradient) {
-      // Excel's gradient: full colour at the bar's start fading almost to white at its end, with a border.
+      // Excel's gradient: full colour at the bar's start fading almost to white at its end.
       const g = p.createLinearGradient(bar.negative ? x1 : x0, 0, bar.negative ? x0 : x1, 0)
       g.addColorStop(0, color)
       g.addColorStop(1, mix(color, "#ffffff", 0.9))
       p.fillStyle = g
-      p.fillRect(x0, y0, x1 - x0, h)
-      p.strokeStyle = color
+    } else p.fillStyle = color
+    p.fillRect(x0, y0, x1 - x0, h)
+    if (bar.border) {
+      p.strokeStyle = paint(bar.border)
       p.lineWidth = 1
       p.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, h - 1)
-    } else {
-      p.fillStyle = color
-      p.fillRect(x0, y0, x1 - x0, h)
     }
   }
   if (bar.axis !== null) {
     const x = Math.round(rect.x + 2 + inner * bar.axis) + 0.5
-    p.strokeStyle = "#000000"
+    p.strokeStyle = paint(bar.axisColor)
     p.lineWidth = 1
     p.setLineDash([1, 1])
     p.beginPath()
