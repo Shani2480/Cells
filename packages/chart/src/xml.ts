@@ -932,10 +932,68 @@ function pointsOf(cache: Element) {
   return points
 }
 
+/** A solid fill's own colour ("#rrggbb"), with the file's darker or lighter changes (lumMod …) applied as Excel does. */
 export function srgb(element: Element | undefined) {
-  const fill = child(element, "solidFill")
-  const color = child(fill, "srgbClr")?.attrs.val
-  return color ? `#${color.toLowerCase()}` : undefined
+  const clr = child(child(element, "solidFill"), "srgbClr")
+  const color = clr?.attrs.val
+  if (!color || !/^[0-9a-f]{6}$/i.test(color)) return undefined
+  return modded(color, clr.children)
+}
+
+/**
+ * A colour changed by DrawingML's colour changes in the file's order: lumMod, lumOff and satMod in HSL, tint and
+ * shade in linear light (as Office draws them; checked against Excel 365).
+ */
+export function modded(rgb: string, mods: Element[]): string {
+  let [r, g, b] = [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16) / 255)
+  for (const m of mods) {
+    const v = Number(m.attrs.val) / 100000
+    if (!Number.isFinite(v)) continue
+    if (m.name === "lumMod" || m.name === "lumOff" || m.name === "satMod") {
+      const [h, sat, l] = toHsl(r, g, b)
+      const lum = m.name === "lumMod" ? l * v : m.name === "lumOff" ? l + v : l
+      ;[r, g, b] = fromHsl(h, clamp(m.name === "satMod" ? sat * v : sat), clamp(lum))
+    } else if (m.name === "tint" || m.name === "shade") {
+      const lin = [r, g, b].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      const out = lin.map((c) => (m.name === "shade" ? c * v : 1 - (1 - c) * v))
+      ;[r, g, b] = out.map((c) => clamp(c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))
+    }
+  }
+  return `#${[r, g, b]
+    .map((c) =>
+      Math.round(clamp(c) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`
+}
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+
+function toHsl(r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return [0, 0, l]
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6
+  return [h, s, l]
+}
+
+function fromHsl(h: number, s: number, l: number): [number, number, number] {
+  if (s === 0) return [l, l, l]
+  const hue = (p: number, q: number, t: number) => {
+    if (t < 0) t += 1
+    if (t > 1) t -= 1
+    if (t < 1 / 6) return p + (q - p) * 6 * t
+    if (t < 1 / 2) return q
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
+    return p
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s
+  const p = 2 * l - q
+  return [hue(p, q, h + 1 / 3), hue(p, q, h), hue(p, q, h - 1 / 3)]
 }
 
 const READ_LABELS: Record<string, LabelPosition> = {

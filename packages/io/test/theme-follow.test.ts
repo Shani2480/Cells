@@ -131,3 +131,18 @@ describe("data bars and colour scales in theme colours (Excel 2010's data bar se
     expect(back).toMatchObject({ min: { type: "automatic" }, max: { type: "automatic" }, gradient: true })
   })
 })
+
+describe("a chart's fixed colours made darker or lighter (srgbClr with lumMod and lumOff)", () => {
+  it("draws them as Excel 365 does", async () => {
+    // Five series, each a fixed colour with Format › Fill's Brightness: -25 %, +40 %, -50 %, +60 %, +25 %.
+    const file = new Uint8Array(readFileSync(join(__dirname, "fixtures/excel/chart-lum.xlsx")))
+    const spec = (await openXlsx(file, "chart-lum.xlsx")).workbook.sheets[0].charts[0].spec
+    // As Excel drew them (its exported picture), within Excel's own rounding: a step of 1 in 255.
+    const excel = ["#994D26", "#E0A385", "#2A5511", "#A2B1EF", "#00F2F2"]
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+    excel.forEach((hex, i) => {
+      const fill = (spec.format[`series:${i}`] as { fill: string }).fill
+      rgb(fill).forEach((v, k) => expect(Math.abs(v - rgb(hex)[k])).toBeLessThanOrEqual(1))
+    })
+  })
+})

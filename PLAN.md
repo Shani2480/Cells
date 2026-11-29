@@ -814,9 +814,9 @@ tablet, a real AI model, and Inkspire's side of the shared features.
   are shared with Inkspire (`themes.*`). Reset to Theme from Template is left out: it's Word's and PowerPoint's, Excel
   has none. ✅ Conditional formats and charts from files follow the theme (a rule's font and fill in theme colours,
   and a chart's theme colours such as Change Colors' Monochromatic palette, are kept as links: redrawn with a new
-  theme, written back as links; tint and shade drawn as Excel draws them, checked against real Excel). Not yet: a
-  chart's fixed colour with Excel's darker/lighter changes (`srgbClr` with `lumMod`) is drawn as the colour alone;
-  Custom Format… for a rule isn't built. (Data bar and colour scale colours follow the theme since Phase 10.)
+  theme, written back as links; tint and shade drawn as Excel draws them, checked against real Excel). Not yet:
+  Custom Format… for a rule isn't built. (Data bars, colour scales and a chart's fixed colours with darker/lighter
+  changes: Phase 10.)
 - ✅ 8. Several workbooks at once: ✅ on Android and in a browser the window keeps several workbooks: New and Open add
   one (an untouched new workbook is replaced, as in Excel), a file already open is shown instead of read again, Close
   closes the one shown; the workbook's name at the top (title bar, or the phone's top bar with a sheet from the
@@ -914,8 +914,10 @@ included, on-device and opt-in.
   its own theme-coloured bars and scales re-saved by Cells read back with the same theme colours, tints, fills,
   borders, negative colours and axes, and draw the same; Cells' gallery bars open as Excel 2010 bars. Limits: an
   .xlsb's Excel 2010 bar settings aren't read (its bars open as Excel 2007's); the bars' shortest and longest
-  lengths stay Excel's (0 and 100 %). ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
-  as Excel draws it; ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).
+  lengths stay Excel's (0 and 100 %). ✅ c. a chart's fixed colour with Excel's darker/lighter changes
+  (`srgbClr` with lumMod, lumOff, satMod, tint, shade; Format › Fill's Brightness) drawn as Excel draws it (it was
+  drawn as the bare colour), map charts' colours too; saved as the colour it shows. Checked: Excel 365's own chart
+  of five such colours, and Cells' re-save of it, export with the same colours (within 1 in 255, Excel's rounding). ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).
 - ⬜ 4. Equations: ⬜ a. a bundled math font (STIX Two Math), Normal Text, the equation's font size and alignment;
   ⬜ b. Unicode and LaTeX input (Convert › Unicode / LaTeX, Office's AutoCorrect math); ⬜ c. editing the built-up
   equation in place, the caret inside the structure (Professional/Linear switch); ⬜ d. Ink Equation: handwriting

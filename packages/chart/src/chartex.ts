@@ -1,4 +1,4 @@
-import { child, children, column, find, hex, srgb, tree, type Element } from "./xml"
+import { child, children, column, find, hex, modded, srgb, tree, type Element } from "./xml"
 import { escapeXml, escapeXmlText } from "@cells/ooxml"
 import {
   boxOptions,
@@ -445,8 +445,9 @@ export function readChartEx(xml: string): ChartSpec | null {
     // The Series Color: two colours, or three on a diverging scale with the midpoint where Word put it.
     const colors = child(series[0]!, "valueColors")
     const color = (name: string) => {
-      const value = find(child(colors, name), "srgbClr")?.attrs.val
-      return value ? `#${value.toLowerCase()}` : undefined
+      const clr = find(child(colors, name), "srgbClr")
+      const value = clr?.attrs.val
+      return value && /^[0-9a-f]{6}$/i.test(value) ? modded(value, clr.children) : undefined
     }
     const [min, mid, max] = [color("minColor"), color("midColor"), color("maxColor")]
     if (min || mid || max) {
