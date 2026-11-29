@@ -814,9 +814,8 @@ tablet, a real AI model, and Inkspire's side of the shared features.
   are shared with Inkspire (`themes.*`). Reset to Theme from Template is left out: it's Word's and PowerPoint's, Excel
   has none. ✅ Conditional formats and charts from files follow the theme (a rule's font and fill in theme colours,
   and a chart's theme colours such as Change Colors' Monochromatic palette, are kept as links: redrawn with a new
-  theme, written back as links; tint and shade drawn as Excel draws them, checked against real Excel). Not yet:
-  Custom Format… for a rule isn't built. (Data bars, colour scales and a chart's fixed colours with darker/lighter
-  changes: Phase 10.)
+  theme, written back as links; tint and shade drawn as Excel draws them, checked against real Excel). (Data bars,
+  colour scales, a chart's fixed colours with darker/lighter changes and Custom Format… for a rule: Phase 10.)
 - ✅ 8. Several workbooks at once: ✅ on Android and in a browser the window keeps several workbooks: New and Open add
   one (an untouched new workbook is replaced, as in Excel), a file already open is shown instead of read again, Close
   closes the one shown; the workbook's name at the top (title bar, or the phone's top bar with a sheet from the
@@ -896,7 +895,7 @@ included, on-device and opt-in.
   where they don't count. Limits: grouped items open ungrouped and aren't saved; calculated fields and items, label
   and value filters, and % of parent, % running total and rank aren't saved; a database or external source opens as
   plain cells.
-- 🔄 3. Themes: ✅ a. Effects: Shape Styles are made as Excel makes them, of the theme's fill, line and effect styles
+- ✅ 3. Themes: ✅ a. Effects: Shape Styles are made as Excel makes them, of the theme's fill, line and effect styles
   (fillRef, lnRef, effectRef) in the column's colour, so Page Layout › Effects changes a shape's gradients, outline
   widths, colours and double lines as well as its effects; the six rows corrected to Excel's (outline styles, the
   Colored Fill outline at 15 %, Subtle Effect's dark text, Moderate Effect's outline). Excel's styled shapes read as
@@ -917,7 +916,11 @@ included, on-device and opt-in.
   lengths stay Excel's (0 and 100 %). ✅ c. a chart's fixed colour with Excel's darker/lighter changes
   (`srgbClr` with lumMod, lumOff, satMod, tint, shade; Format › Fill's Brightness) drawn as Excel draws it (it was
   drawn as the bare colour), map charts' colours too; saved as the colour it shows. Checked: Excel 365's own chart
-  of five such colours, and Cells' re-save of it, export with the same colours (within 1 in 255, Excel's rounding). ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).
+  of five such colours, and Cells' re-save of it, export with the same colours (within 1 in 255, Excel's rounding). ✅ d. Custom Format… for a conditional formatting rule: the
+  quick rules' "Custom Format..." and New Formatting Rule's Format... open Format Cells as Excel shows it for a rule
+  (Number, Font without name or size, Border with the outline's sides in thin lines, Fill; Clear), and the rule
+  gets that format (theme colours kept as links); the quick dialog then shows Custom Format and previews it.
+  Limits: Manage Rules has no Edit Rule yet, and New Rule's "Format all cells based on their values" isn't built.
 - ⬜ 4. Equations: ⬜ a. a bundled math font (STIX Two Math), Normal Text, the equation's font size and alignment;
   ⬜ b. Unicode and LaTeX input (Convert › Unicode / LaTeX, Office's AutoCorrect math); ⬜ c. editing the built-up
   equation in place, the caret inside the structure (Professional/Linear switch); ⬜ d. Ink Equation: handwriting

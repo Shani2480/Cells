@@ -44,6 +44,55 @@ describe("conditional formatting dialogs", () => {
     expect(c.sheet.conditional).toEqual([])
   })
 
+  it("Custom Format...: Format Cells for the rule (Number, Font, Border, Fill) gives the rule its own format", () => {
+    const c = setup()
+    render(<QuickRuleDialog controller={c} kind="greaterThan" onClose={() => {}} />)
+    fireEvent.change(screen.getByRole("textbox", { name: "Value" }), { target: { value: "5" } })
+    fireEvent.change(screen.getByRole("combobox", { name: "Format with" }), { target: { value: "custom" } })
+    // Format Cells as Excel shows it for a rule: no Alignment or Protection, no font name or size.
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Number", "Font", "Border", "Fill"])
+    fireEvent.click(screen.getByRole("option", { name: "Bold Italic" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "Strikethrough" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Border" }))
+    fireEvent.click(screen.getByRole("button", { name: "Outline" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Fill" }))
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Yellow" }))
+    fireEvent.click(screen.getAllByRole("button", { name: "OK" }).at(-1)!)
+    expect(screen.queryAllByRole("tab")).toHaveLength(0)
+    // The quick dialog now shows Custom Format, and its preview uses it.
+    expect((screen.getByRole("combobox", { name: "Format with" }) as HTMLSelectElement).value).toBe("custom")
+    expect(c.cfAt(1, 0)?.style).toMatchObject({ bold: true, italic: true, strike: true, fill: "#FFFF00" })
+    fireEvent.click(screen.getByRole("button", { name: "OK" }))
+    const style = (c.sheet.conditional[0].rule as { style: Record<string, unknown> }).style
+    expect(style).toMatchObject({ bold: true, italic: true, strike: true, fill: "#FFFF00" })
+    expect(Object.keys(style).filter((k) => k.startsWith("border"))).toEqual([
+      "borderTop",
+      "borderBottom",
+      "borderLeft",
+      "borderRight",
+    ])
+    expect(style.fontName).toBeUndefined()
+  })
+
+  it("New Formatting Rule's Format... edits the rule's format; Clear empties it", () => {
+    const c = setup()
+    render(<NewRuleDialog controller={c} start="formula" onClose={() => {}} />)
+    fireEvent.change(screen.getByRole("textbox", { name: "Formula" }), { target: { value: "=A1>5" } })
+    fireEvent.click(screen.getByRole("button", { name: "Format..." }))
+    // It opens on the current format (Light Red Fill with Dark Red Text).
+    fireEvent.click(screen.getByRole("tab", { name: "Fill" }))
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Number" }))
+    fireEvent.click(screen.getByRole("option", { name: "Percentage" }))
+    fireEvent.click(screen.getAllByRole("button", { name: "OK" }).at(-1)!)
+    fireEvent.click(screen.getByRole("button", { name: "OK" }))
+    expect(c.sheet.conditional[0].rule).toEqual({
+      kind: "expression",
+      formula: "A1>5",
+      style: { numberFormat: "0.00%" },
+    })
+  })
+
   it("Cancel leaves nothing behind", () => {
     const c = setup()
     const { unmount } = render(<QuickRuleDialog controller={c} kind="top" onClose={() => undefined} />)

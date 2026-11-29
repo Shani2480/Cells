@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react"
 import type { SheetController } from "@/sheet/controller"
 import { appliesToText, CF_PRESETS, describeRule, nextRuleId, PERIODS, periodText } from "@/sheet/conditional"
 import { Dialog } from "../Dialog"
+import { RuleFormatDialog } from "./RuleFormatDialog"
 
 /** What the user typed as a rule value: a formula ("=$A$1"), a number or date, or text (quoted). */
 export function valueFormula(text: string): string {
@@ -43,13 +44,39 @@ export type QuickKind = keyof typeof QUICK
 
 export const isQuickKind = (k: string): k is QuickKind => k in QUICK
 
+/** A rule's format: one of Excel's presets, or its own (Custom Format…). */
+type Format = { preset: number } | { custom: CFStyle }
+
+const formatStyle = (f: Format): CFStyle => ("custom" in f ? f.custom : CF_PRESETS[f.preset].style)
+
+/**
+ * The format a rule dialog gives its rule, and Custom Format… (Format Cells for the rule): the format, the dialog
+ * that edits it (rendered by the rule dialog), and what the format list and the Format… button do.
+ */
+function useRuleFormat(controller: SheetController) {
+  const [format, setFormat] = useState<Format>({ preset: 0 })
+  const [editing, setEditing] = useState(false)
+  const style = formatStyle(format)
+  const dialog = editing ? (
+    <RuleFormatDialog
+      controller={controller}
+      style={style}
+      onAccept={(custom) => setFormat({ custom })}
+      onClose={() => setEditing(false)}
+    />
+  ) : null
+  return { format, setFormat, style, dialog, edit: () => setEditing(true) }
+}
+
 function PresetSelect({
   value,
   onChange,
+  onCustom,
   label = "with",
 }: {
-  value: number
-  onChange: (i: number) => void
+  value: Format
+  onChange: (f: Format) => void
+  onCustom: () => void
   label?: string
 }) {
   return (
@@ -57,8 +84,8 @@ function PresetSelect({
       <span>{label}</span>
       <select
         className="dialog-field"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        value={"custom" in value ? "custom" : value.preset}
+        onChange={(e) => (e.target.value === "custom" ? onCustom() : onChange({ preset: Number(e.target.value) }))}
         aria-label="Format with"
       >
         {CF_PRESETS.map((p, i) => (
@@ -66,9 +93,7 @@ function PresetSelect({
             {p.label}
           </option>
         ))}
-        <option disabled title="Not built yet.">
-          Custom Format...
-        </option>
+        <option value="custom">Custom Format...</option>
       </select>
     </label>
   )
@@ -101,8 +126,8 @@ export function QuickRuleDialog({
   const [period, setPeriod] = useState<TimePeriod>("yesterday")
   const [unique, setUnique] = useState(false)
   const [rank, setRank] = useState("10")
-  const [preset, setPreset] = useState(0)
-  const style = CF_PRESETS[preset].style
+  const format = useRuleFormat(controller)
+  const style = format.style
 
   const rule = ((): CFRule | null => {
     switch (kind) {
@@ -150,74 +175,78 @@ export function QuickRuleDialog({
   }
   const percent = kind === "topPercent" || kind === "bottomPercent"
   return (
-    <Dialog title={spec.title} onCancel={onClose} onAccept={accept} width={kind === "between" ? 560 : 460}>
-      <span className="dialog-label">{spec.prompt}</span>
-      <div className="cf-quick-row">
-        {kind === "greaterThan" || kind === "lessThan" || kind === "equal" ? (
-          <input className="dialog-field" aria-label="Value" value={a} onChange={(e) => setA(e.target.value)} />
-        ) : null}
-        {kind === "between" ? (
-          <>
-            <input className="dialog-field" aria-label="From" value={a} onChange={(e) => setA(e.target.value)} />
-            <span>and</span>
-            <input className="dialog-field" aria-label="To" value={b} onChange={(e) => setB(e.target.value)} />
-          </>
-        ) : null}
-        {kind === "text" ? (
-          <input className="dialog-field" aria-label="Text" value={text} onChange={(e) => setText(e.target.value)} />
-        ) : null}
-        {kind === "date" ? (
-          <select
-            className="dialog-field"
-            aria-label="Date"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as TimePeriod)}
-          >
-            {PERIODS.map((p) => (
-              <option key={p} value={p}>
-                {periodText(p)}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {kind === "duplicate" ? (
-          <select
-            className="dialog-field"
-            aria-label="Duplicate or unique"
-            value={unique ? "unique" : "duplicate"}
-            onChange={(e) => setUnique(e.target.value === "unique")}
-          >
-            <option value="duplicate">Duplicate</option>
-            <option value="unique">Unique</option>
-          </select>
-        ) : null}
-        {kind === "top" || kind === "bottom" || percent ? (
-          <>
-            <input
-              className="dialog-field cf-rank"
-              type="number"
-              min={1}
-              max={percent ? 100 : 1000}
-              aria-label="Rank"
-              value={rank}
-              onChange={(e) => setRank(e.target.value)}
-            />
-            {percent ? <span>%</span> : null}
-          </>
-        ) : null}
-        <PresetSelect
-          value={preset}
-          onChange={setPreset}
-          label={
-            kind === "duplicate"
-              ? "values with"
-              : kind === "above" || kind === "below"
-                ? "for the selected range with"
-                : "with"
-          }
-        />
-      </div>
-    </Dialog>
+    <>
+      <Dialog title={spec.title} onCancel={onClose} onAccept={accept} width={kind === "between" ? 560 : 460}>
+        <span className="dialog-label">{spec.prompt}</span>
+        <div className="cf-quick-row">
+          {kind === "greaterThan" || kind === "lessThan" || kind === "equal" ? (
+            <input className="dialog-field" aria-label="Value" value={a} onChange={(e) => setA(e.target.value)} />
+          ) : null}
+          {kind === "between" ? (
+            <>
+              <input className="dialog-field" aria-label="From" value={a} onChange={(e) => setA(e.target.value)} />
+              <span>and</span>
+              <input className="dialog-field" aria-label="To" value={b} onChange={(e) => setB(e.target.value)} />
+            </>
+          ) : null}
+          {kind === "text" ? (
+            <input className="dialog-field" aria-label="Text" value={text} onChange={(e) => setText(e.target.value)} />
+          ) : null}
+          {kind === "date" ? (
+            <select
+              className="dialog-field"
+              aria-label="Date"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as TimePeriod)}
+            >
+              {PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {periodText(p)}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {kind === "duplicate" ? (
+            <select
+              className="dialog-field"
+              aria-label="Duplicate or unique"
+              value={unique ? "unique" : "duplicate"}
+              onChange={(e) => setUnique(e.target.value === "unique")}
+            >
+              <option value="duplicate">Duplicate</option>
+              <option value="unique">Unique</option>
+            </select>
+          ) : null}
+          {kind === "top" || kind === "bottom" || percent ? (
+            <>
+              <input
+                className="dialog-field cf-rank"
+                type="number"
+                min={1}
+                max={percent ? 100 : 1000}
+                aria-label="Rank"
+                value={rank}
+                onChange={(e) => setRank(e.target.value)}
+              />
+              {percent ? <span>%</span> : null}
+            </>
+          ) : null}
+          <PresetSelect
+            value={format.format}
+            onChange={format.setFormat}
+            onCustom={format.edit}
+            label={
+              kind === "duplicate"
+                ? "values with"
+                : kind === "above" || kind === "below"
+                  ? "for the selected range with"
+                  : "with"
+            }
+          />
+        </div>
+      </Dialog>
+      {format.dialog}
+    </>
   )
 }
 
@@ -246,8 +275,8 @@ const OPERATORS: { op: CellIsOperator; label: string }[] = [
 ]
 
 /**
- * New Formatting Rule. The format comes from the presets of the quick dialogs: Excel's Format... button (a Format
- * Cells dialog for rules) is not built yet.
+ * New Formatting Rule. The format is one of the quick dialogs' presets, or the rule's own from Format... (Format
+ * Cells for a rule, as Excel's button).
  */
 export function NewRuleDialog({
   controller,
@@ -279,9 +308,9 @@ export function NewRuleDialog({
   const [equal, setEqual] = useState(false)
   const [unique, setUnique] = useState(false)
   const [formula, setFormula] = useState("")
-  const [preset, setPreset] = useState(0)
+  const format = useRuleFormat(controller)
   const [error, setError] = useState<string | null>(null)
-  const style: CFStyle = CF_PRESETS[preset].style
+  const style: CFStyle = format.style
 
   const build = (): CFRule | string => {
     switch (type) {
@@ -341,205 +370,230 @@ export function NewRuleDialog({
   }
 
   return (
-    <Dialog title={title} onCancel={onClose} onAccept={accept} width={520}>
-      <span className="dialog-label">Select a Rule Type:</span>
-      <div className="dialog-list cf-rule-types" role="listbox" aria-label="Rule type">
-        {RULE_TYPES.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="option"
-            aria-selected={t.id === type}
-            disabled={!t.built}
-            title={t.built ? undefined : "Not built yet."}
-            className={`dialog-list-item${t.id === type ? " is-selected" : ""}`}
-            onClick={() => {
-              setType(t.id)
-              setError(null)
-            }}
-          >
-            ► {t.label}
-          </button>
-        ))}
-      </div>
-      <span className="dialog-label">Edit the Rule Description:</span>
-      <div className="cf-rule-edit">
-        {type === "contains" ? (
-          <>
-            <span className="dialog-label">Format only cells with:</span>
-            <div className="cf-quick-row">
-              <select
-                className="dialog-field"
-                aria-label="Subject"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value as typeof subject)}
-              >
-                <option value="value">Cell Value</option>
-                <option value="text">Specific Text</option>
-                <option value="date">Dates Occurring</option>
-                <option value="blanks">Blanks</option>
-                <option value="noBlanks">No Blanks</option>
-                <option value="errors">Errors</option>
-                <option value="noErrors">No Errors</option>
-              </select>
-              {subject === "value" ? (
-                <>
+    <>
+      <Dialog title={title} onCancel={onClose} onAccept={accept} width={520}>
+        <span className="dialog-label">Select a Rule Type:</span>
+        <div className="dialog-list cf-rule-types" role="listbox" aria-label="Rule type">
+          {RULE_TYPES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="option"
+              aria-selected={t.id === type}
+              disabled={!t.built}
+              title={t.built ? undefined : "Not built yet."}
+              className={`dialog-list-item${t.id === type ? " is-selected" : ""}`}
+              onClick={() => {
+                setType(t.id)
+                setError(null)
+              }}
+            >
+              ► {t.label}
+            </button>
+          ))}
+        </div>
+        <span className="dialog-label">Edit the Rule Description:</span>
+        <div className="cf-rule-edit">
+          {type === "contains" ? (
+            <>
+              <span className="dialog-label">Format only cells with:</span>
+              <div className="cf-quick-row">
+                <select
+                  className="dialog-field"
+                  aria-label="Subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value as typeof subject)}
+                >
+                  <option value="value">Cell Value</option>
+                  <option value="text">Specific Text</option>
+                  <option value="date">Dates Occurring</option>
+                  <option value="blanks">Blanks</option>
+                  <option value="noBlanks">No Blanks</option>
+                  <option value="errors">Errors</option>
+                  <option value="noErrors">No Errors</option>
+                </select>
+                {subject === "value" ? (
+                  <>
+                    <select
+                      className="dialog-field"
+                      aria-label="Operator"
+                      value={operator}
+                      onChange={(e) => setOperator(e.target.value as CellIsOperator)}
+                    >
+                      {OPERATORS.map((o) => (
+                        <option key={o.op} value={o.op}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      className="dialog-field"
+                      aria-label="Value"
+                      value={a}
+                      onChange={(e) => setA(e.target.value)}
+                    />
+                    {operator === "between" || operator === "notBetween" ? (
+                      <>
+                        <span>and</span>
+                        <input
+                          className="dialog-field"
+                          aria-label="Second value"
+                          value={b}
+                          onChange={(e) => setB(e.target.value)}
+                        />
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+                {subject === "text" ? (
+                  <>
+                    <select
+                      className="dialog-field"
+                      aria-label="Text operator"
+                      value={textOp}
+                      onChange={(e) => setTextOp(e.target.value as typeof textOp)}
+                    >
+                      <option value="contains">containing</option>
+                      <option value="notContains">not containing</option>
+                      <option value="beginsWith">beginning with</option>
+                      <option value="endsWith">ending with</option>
+                    </select>
+                    <input
+                      className="dialog-field"
+                      aria-label="Value"
+                      value={a}
+                      onChange={(e) => setA(e.target.value)}
+                    />
+                  </>
+                ) : null}
+                {subject === "date" ? (
                   <select
                     className="dialog-field"
-                    aria-label="Operator"
-                    value={operator}
-                    onChange={(e) => setOperator(e.target.value as CellIsOperator)}
+                    aria-label="Date"
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value as TimePeriod)}
                   >
-                    {OPERATORS.map((o) => (
-                      <option key={o.op} value={o.op}>
-                        {o.label}
+                    {PERIODS.map((p) => (
+                      <option key={p} value={p}>
+                        {periodText(p)}
                       </option>
                     ))}
                   </select>
-                  <input className="dialog-field" aria-label="Value" value={a} onChange={(e) => setA(e.target.value)} />
-                  {operator === "between" || operator === "notBetween" ? (
-                    <>
-                      <span>and</span>
-                      <input
-                        className="dialog-field"
-                        aria-label="Second value"
-                        value={b}
-                        onChange={(e) => setB(e.target.value)}
-                      />
-                    </>
-                  ) : null}
-                </>
-              ) : null}
-              {subject === "text" ? (
-                <>
-                  <select
-                    className="dialog-field"
-                    aria-label="Text operator"
-                    value={textOp}
-                    onChange={(e) => setTextOp(e.target.value as typeof textOp)}
-                  >
-                    <option value="contains">containing</option>
-                    <option value="notContains">not containing</option>
-                    <option value="beginsWith">beginning with</option>
-                    <option value="endsWith">ending with</option>
-                  </select>
-                  <input className="dialog-field" aria-label="Value" value={a} onChange={(e) => setA(e.target.value)} />
-                </>
-              ) : null}
-              {subject === "date" ? (
+                ) : null}
+              </div>
+            </>
+          ) : null}
+          {type === "top" ? (
+            <>
+              <span className="dialog-label">Format values that rank in the:</span>
+              <div className="cf-quick-row">
                 <select
                   className="dialog-field"
-                  aria-label="Date"
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value as TimePeriod)}
+                  aria-label="Top or bottom"
+                  value={bottom ? "bottom" : "top"}
+                  onChange={(e) => setBottom(e.target.value === "bottom")}
                 >
-                  {PERIODS.map((p) => (
-                    <option key={p} value={p}>
-                      {periodText(p)}
-                    </option>
-                  ))}
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
                 </select>
-              ) : null}
-            </div>
-          </>
-        ) : null}
-        {type === "top" ? (
-          <>
-            <span className="dialog-label">Format values that rank in the:</span>
-            <div className="cf-quick-row">
+                <input
+                  className="dialog-field cf-rank"
+                  aria-label="Rank"
+                  value={rank}
+                  onChange={(e) => setRank(e.target.value)}
+                />
+                <label className="fc-check">
+                  <input type="checkbox" checked={percent} onChange={(e) => setPercent(e.target.checked)} />
+                  <span>% of the selected range</span>
+                </label>
+              </div>
+            </>
+          ) : null}
+          {type === "average" ? (
+            <>
+              <span className="dialog-label">Format values that are:</span>
               <select
                 className="dialog-field"
-                aria-label="Top or bottom"
-                value={bottom ? "bottom" : "top"}
-                onChange={(e) => setBottom(e.target.value === "bottom")}
+                aria-label="Above or below"
+                value={`${below ? "below" : "above"}${equal ? "Equal" : ""}`}
+                onChange={(e) => {
+                  setBelow(e.target.value.startsWith("below"))
+                  setEqual(e.target.value.endsWith("Equal"))
+                }}
               >
-                <option value="top">Top</option>
-                <option value="bottom">Bottom</option>
+                <option value="above">above</option>
+                <option value="below">below</option>
+                <option value="aboveEqual">equal or above</option>
+                <option value="belowEqual">equal or below</option>
               </select>
+              <span className="dialog-label">the average for the selected range</span>
+            </>
+          ) : null}
+          {type === "unique" ? (
+            <>
+              <span className="dialog-label">Format all:</span>
+              <select
+                className="dialog-field"
+                aria-label="Duplicate or unique"
+                value={unique ? "unique" : "duplicate"}
+                onChange={(e) => setUnique(e.target.value === "unique")}
+              >
+                <option value="duplicate">duplicate</option>
+                <option value="unique">unique</option>
+              </select>
+              <span className="dialog-label">values in the selected range</span>
+            </>
+          ) : null}
+          {type === "formula" ? (
+            <>
+              <span className="dialog-label">Format values where this formula is true:</span>
               <input
-                className="dialog-field cf-rank"
-                aria-label="Rank"
-                value={rank}
-                onChange={(e) => setRank(e.target.value)}
+                className="dialog-field"
+                aria-label="Formula"
+                value={formula}
+                onChange={(e) => setFormula(e.target.value)}
+                placeholder="="
               />
-              <label className="fc-check">
-                <input type="checkbox" checked={percent} onChange={(e) => setPercent(e.target.checked)} />
-                <span>% of the selected range</span>
-              </label>
-            </div>
-          </>
-        ) : null}
-        {type === "average" ? (
-          <>
-            <span className="dialog-label">Format values that are:</span>
-            <select
-              className="dialog-field"
-              aria-label="Above or below"
-              value={`${below ? "below" : "above"}${equal ? "Equal" : ""}`}
-              onChange={(e) => {
-                setBelow(e.target.value.startsWith("below"))
-                setEqual(e.target.value.endsWith("Equal"))
-              }}
-            >
-              <option value="above">above</option>
-              <option value="below">below</option>
-              <option value="aboveEqual">equal or above</option>
-              <option value="belowEqual">equal or below</option>
-            </select>
-            <span className="dialog-label">the average for the selected range</span>
-          </>
-        ) : null}
-        {type === "unique" ? (
-          <>
-            <span className="dialog-label">Format all:</span>
-            <select
-              className="dialog-field"
-              aria-label="Duplicate or unique"
-              value={unique ? "unique" : "duplicate"}
-              onChange={(e) => setUnique(e.target.value === "unique")}
-            >
-              <option value="duplicate">duplicate</option>
-              <option value="unique">unique</option>
-            </select>
-            <span className="dialog-label">values in the selected range</span>
-          </>
-        ) : null}
-        {type === "formula" ? (
-          <>
-            <span className="dialog-label">Format values where this formula is true:</span>
-            <input
-              className="dialog-field"
-              aria-label="Formula"
-              value={formula}
-              onChange={(e) => setFormula(e.target.value)}
-              placeholder="="
-            />
-          </>
-        ) : null}
-        <div className="cf-quick-row">
-          <span className="dialog-label">Preview:</span>
-          <span className="cf-format-preview" style={presetPreview(style)}>
-            AaBbCcYyZz
-          </span>
-          <PresetSelect value={preset} onChange={setPreset} label="Format:" />
+            </>
+          ) : null}
+          <div className="cf-quick-row">
+            <span className="dialog-label">Preview:</span>
+            <span className="cf-format-preview" style={presetPreview(style)}>
+              AaBbCcYyZz
+            </span>
+            <PresetSelect value={format.format} onChange={format.setFormat} onCustom={format.edit} label="Format:" />
+            <button type="button" className="dialog-btn" onClick={format.edit}>
+              Format...
+            </button>
+          </div>
         </div>
-      </div>
-      {error ? (
-        <span className="dialog-label" role="alert">
-          {error}
-        </span>
-      ) : null}
-    </Dialog>
+        {error ? (
+          <span className="dialog-label" role="alert">
+            {error}
+          </span>
+        ) : null}
+      </Dialog>
+      {format.dialog}
+    </>
   )
 }
 
 export function presetPreview(style: CFStyle): React.CSSProperties {
+  const side = (b: CFStyle["borderTop"]) =>
+    b
+      ? `1px ${b.style === "dotted" ? "dotted" : b.style === "dashed" ? "dashed" : "solid"} ${b.color ?? "#000"}`
+      : undefined
+  const lines = [style.underline ? "underline" : "", style.strike ? "line-through" : ""].filter(Boolean).join(" ")
   return {
     background: style.fill,
     color: style.fontColor,
     fontWeight: style.bold ? 700 : undefined,
     fontStyle: style.italic ? "italic" : undefined,
-    border: style.borderTop ? `1px solid ${style.borderTop.color ?? "#000"}` : undefined,
+    textDecoration: lines || undefined,
+    borderTop: side(style.borderTop),
+    borderBottom: side(style.borderBottom),
+    borderLeft: side(style.borderLeft),
+    borderRight: side(style.borderRight),
   }
 }
 

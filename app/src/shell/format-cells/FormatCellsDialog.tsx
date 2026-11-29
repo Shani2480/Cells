@@ -610,6 +610,7 @@ export function BorderTab({
   onChange,
   theme,
   noDiagonals,
+  thinOnly,
 }: {
   plan: BorderPlan
   multiRow: boolean
@@ -618,6 +619,8 @@ export function BorderTab({
   theme?: Theme
   /** A table style element's borders: no diagonals (greyed, as Excel's). */
   noDiagonals?: boolean
+  /** A conditional format's borders: only the thin line styles, as Excel offers. */
+  thinOnly?: boolean
 }) {
   const [pen, setPen] = useState<Border>({ style: "thin" })
   const [colorOpen, setColorOpen] = useState(false)
@@ -692,7 +695,7 @@ export function BorderTab({
           >
             None
           </button>
-          {LINE_STYLES.map((s) => (
+          {(thinOnly ? LINE_STYLES.slice(0, LINE_STYLES.indexOf("thin") + 1) : LINE_STYLES).map((s) => (
             <button
               key={s}
               type="button"
