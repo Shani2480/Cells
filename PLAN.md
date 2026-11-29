@@ -726,8 +726,7 @@ Name Box lists, live Flash Fill, .xlsb and .ods).
     writes opened in LibreOffice and in Excel and compared cell by cell. Open/Save types, desktop file
     associations and Android's Open with list both.
     Limits: .xlsb files are opened, not saved (Phase 10 added rich text, conditional formats, validation,
-    PivotTables, external links and connections). .ods DataPilot tables don't open (a warning says
-    so) and aren't saved; tables save as plain ranges with their
+    PivotTables, external links and connections). Tables in an .ods save as plain ranges with their
     structured references written as the cells they stand for (as Excel does); a spilled-range reference (A1#)
     saves as its value. LibreOffice sizes columns and fitted rows with its own fonts, so they can differ by a few
     pixels; an intersection that spills (`=H1:H3 H2:H5`) is #VALUE! in LibreOffice, #SPILL! in Excel.
@@ -848,7 +847,7 @@ included, on-device and opt-in.
   cells. Found on the way: a text import with no column kinds was written without `<textFields>`, which Excel
   refuses to open (also from .xlsx); fixed. Limit: a text import's character set other than UTF-8, Windows
   Western or DOS Latin 1 opens as Windows Western (a warning says so).
-- ⬜ 2. .ods round two, read and written, each checked in LibreOffice and Excel:
+- ✅ 2. .ods round two, read and written, each checked in LibreOffice and Excel:
   ✅ a. conditional formats (every kind: cell values, text, dates, duplicates, top/bottom, average, blanks,
   errors, formulas, colour scales, data bars, icon sets) and validation (every kind, input and error messages).
   Read from LibreOffice's own rules or, in Excel's .ods, from the ODF conditions Excel writes (its formulas are read
@@ -883,7 +882,20 @@ included, on-device and opt-in.
   Limits: treemap, sunburst, histogram, box and whisker, waterfall, funnel and map charts aren't saved to .ods; a
   PivotChart saves as a chart of its numbers; theme colours, number formats on axes, trendlines, error bars and
   part fonts aren't kept; Excel lists a single-series chart's points in the legend when one has its own colour
-  (its own .ods too). ⬜ d. DataPilot tables as PivotTables.
+  (its own .ods too).
+  ✅ d. DataPilot tables open as PivotTables: the source range read into a cache (tables over the same data share
+  it), rows, columns, report filters and values in the file's order, the Σ Values field's place, items' order,
+  hidden and collapsed items, the filter's pick, sorting by label or by a value, subtotals, compact/outline/tabular,
+  blank lines, show items with no data, repeated labels, Show Values As, grand totals and names; the table is laid
+  out by Cells over what the other app wrote, and value number formats (which no DataPilot keeps) come back from
+  those cells. PivotTables save as DataPilot tables the same way. Checked with 7 PivotTables made in Excel: LibreOffice's
+  .ods reads as Excel's .xlsx, cell for cell; Excel's too but for the value fields' names, which its .ods leaves out;
+  Cells' .ods reads back the same, LibreOffice re-saves it unchanged, and Excel 365 opens it with all 7 tables, whose
+  refreshed values match (Excel shows them as it shows its own .ods: outline headers, default value names, the
+  Values row). Found on the way: Excel opens no .ods whose Show Values As leaves out the base field or member, even
+  where they don't count. Limits: grouped items open ungrouped and aren't saved; calculated fields and items, label
+  and value filters, and % of parent, % running total and rank aren't saved; a database or external source opens as
+  plain cells.
 - ⬜ 3. Themes: ⬜ a. Effects: shapes use the theme's effect styles (effectRef), so the Effects gallery changes them;
   ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
   as Excel draws it; ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).

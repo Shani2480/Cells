@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   colorCss,
   DEFAULT_VALIDATION,
+  displayText,
   isChart,
   type SheetChart,
   Workbook,
@@ -421,6 +422,86 @@ describe(".ods charts", () => {
       ["Q1", [3, 5, 2]],
       ["Q2", [4, 1, 6]],
     ])
+  })
+})
+
+describe(".ods pivot tables (DataPilot)", () => {
+  /** A PivotTable as Cells shows it: its fields, values and options, and the cells laid out. */
+  const brief = (wb: Workbook) => {
+    const s = wb.sheets[1]
+    return s.pivots
+      .map((t) => {
+        const cells: string[] = []
+        for (let r = t.location.r0; r <= t.location.r1; r++) {
+          const row: string[] = []
+          for (let c = t.location.c0; c <= t.location.c1; c++) {
+            const cell = s.cells.get(r, c)
+            row.push(cell ? displayText(cell.value, wb.styles.get(s.cells.style(r, c)).numberFormat ?? undefined) : "")
+          }
+          cells.push(row.join("|"))
+        }
+        return {
+          name: t.name,
+          location: t.location,
+          rows: t.rows,
+          cols: t.cols,
+          pages: t.pages,
+          values: t.values.map((v) => [v.name, v.field, v.fn, v.showAs, v.numFmt]),
+          fields: t.fields.map(
+            (f) =>
+              f.axis && [
+                f.axis,
+                f.sort,
+                f.sortBy,
+                f.compact,
+                f.outline,
+                f.items.filter((it) => it.hidden).map((it) => it.x),
+              ],
+          ),
+          totals: [t.rowGrandTotals, t.colGrandTotals],
+          cells,
+        }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  it("opens LibreOffice's and Excel's DataPilot tables as the PivotTables they were made from", async () => {
+    const xlsx = brief((await openXlsx(file("pivots.xlsx"), "pivots.xlsx")).workbook)
+    expect(xlsx).toHaveLength(7)
+    const lo = await openOds(file("pivots-libreoffice.ods"), "pivots-libreoffice.ods")
+    expect(lo.warnings).toEqual([])
+    // LibreOffice's .xlsx import dropped one number format, which its cells don't have either.
+    const plain = (list: typeof xlsx) =>
+      list.map((t) => (t.name === "TwoValues" ? { ...t, values: t.values.map((v) => v.slice(0, 4)), cells: [] } : t))
+    expect(plain(brief(lo.workbook))).toEqual(plain(xlsx))
+    // Excel's .ods keeps no value field names; its number formats come back from its cells.
+    const excel = await openOds(file("pivots-excel.ods"), "pivots-excel.ods")
+    expect(excel.warnings).toEqual([])
+    const unnamed = (list: typeof xlsx) => list.filter((t) => t.name !== "ShowAs")
+    expect(unnamed(brief(excel.workbook))).toEqual(unnamed(xlsx))
+    const showAs = brief(excel.workbook).find((t) => t.name === "ShowAs")!
+    expect(showAs.values).toEqual([["Sum of Amount", 4, "sum", "percentOfCol", "0.00%"]])
+    expect(showAs.cells.slice(1)).toEqual(xlsx.find((t) => t.name === "ShowAs")!.cells.slice(1))
+  })
+
+  it("saves PivotTables as DataPilot tables that read back the same", async () => {
+    const xlsx = (await openXlsx(file("pivots.xlsx"), "pivots.xlsx")).workbook
+    const bytes = await saveOds(xlsx)
+    const back = await openOds(bytes, "pivots.ods")
+    expect(back.warnings).toEqual([])
+    expect(brief(back.workbook)).toEqual(brief(xlsx))
+    const zip = await readZip(bytes)
+    const content = new TextDecoder().decode(zip.find((e) => e.normalizedName === "content.xml")!.data)
+    expect(content.match(/<table:data-pilot-table /g)).toHaveLength(7)
+    expect(content).toContain('table:name="Cross" table:target-range-address="Pivots.E1:Pivots.I8"')
+    expect(content).toContain('<table:source-cell-range table:cell-range-address="Data.A1:Data.E13"/>')
+    // Excel opens no .ods whose Show Values As leaves out the field or the member, though neither counts here.
+    expect(content).toMatch(
+      /<table:data-pilot-field-reference table:type="column-percentage" table:field-name="Product" table:member-type="previous"\/>/,
+    )
+    expect(content).toContain(
+      'table:name="RowTotalsOnly" table:target-range-address="Pivots.A38:Pivots.F42" table:buttons="Pivots.B38 Pivots.A39" table:grand-total="column"',
+    )
   })
 })
 

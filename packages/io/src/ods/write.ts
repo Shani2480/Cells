@@ -19,14 +19,17 @@ import { normalizeChartSpec } from "@cells/chart"
 import { resolveSchemeColors } from "../chart-colors"
 import { chartToWrite } from "../xlsx/drawing"
 import { OdsDrawing } from "./draw-write"
+import { pilotsXml } from "./pilot-write"
 
 /**
  * Saves a workbook as an OpenDocument Spreadsheet (.ods) that LibreOffice, Excel and Google Sheets open: every
  * sheet's values, formulas (in OpenFormula), cell formats and number formats, column widths, row heights, hidden
  * rows, columns and sheets, merged cells, notes, links, named ranges, print areas, frozen panes and the active
  * sheet, conditional formats (as LibreOffice's own rules and as ODF conditions Excel reads), validation, and pictures,
- * shapes, text boxes, lines, groups and charts (draw-write.ts, chart-write.ts). Slicers, timelines, the newer chart
- * kinds (treemap, waterfall …), tables (their ranges stay, as plain cells) and PivotTables aren't part of it: Save asks first, as Excel does ("Some features might be lost").
+ * shapes, text boxes, lines, groups and charts (draw-write.ts, chart-write.ts), and PivotTables as DataPilot tables
+ * (pilot-write.ts). Slicers, timelines, the newer chart kinds (treemap, waterfall …), tables (their ranges stay, as
+ * plain cells) and some of a PivotTable (grouping, calculated fields, label and value filters) aren't part of it:
+ * Save asks first, as Excel does ("Some features might be lost").
  */
 
 export type OdsSave = {
@@ -672,6 +675,7 @@ export async function saveOds(wb: Workbook, options: OdsSave = {}): Promise<Uint
     (validationList.length ? `<table:content-validations>${validationList.join("")}</table:content-validations>` : "") +
     sheetsXml.join("") +
     (namesXml ? `<table:named-expressions>${namesXml}</table:named-expressions>` : "") +
+    pilotsXml(wb, drawing.skipped) +
     `</office:spreadsheet></office:body></office:document-content>`
 
   const styles =

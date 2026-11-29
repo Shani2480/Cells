@@ -15,6 +15,7 @@ import { formulaFromOds } from "./formula"
 import { formatFromOds } from "./numfmt"
 import { Areas, calcextRules, mapRules, validationsFromOds } from "./rules"
 import { readOdsChart } from "./chart-read"
+import { addPilots, readPilots, type OdsPilot } from "./pilot-read"
 import { isDrawing, readDrawings, type DrawGrid, type DrawStyles, type Placed } from "./draw-read"
 import { NS, points, propsOf, type Props } from "./odf"
 
@@ -24,7 +25,7 @@ import { NS, points, propsOf, type Props } from "./odf"
  * heights, hidden rows, columns and sheets, merges, notes, links, named ranges, print ranges, frozen panes) and
  * opens that, so everything the .xlsx reader knows applies. Conditional formats and validation are read into Cells'
  * rules beside it (rules.ts), and pictures, shapes, text boxes, lines and groups into the sheets' objects
- * (draw-read.ts), charts too (chart-read.ts). Pivot tables (DataPilot) aren't brought over yet; a warning says so.
+ * (draw-read.ts), charts too (chart-read.ts), and DataPilot tables as PivotTables (pilot-read.ts).
  */
 
 export class OdsError extends Error {
@@ -581,7 +582,7 @@ export type OdsRules = { conditional: CFEntry[]; validations: ValidationEntry[];
 
 export async function odsToXlsx(
   bytes: Uint8Array,
-): Promise<{ bytes: Uint8Array; warnings: string[]; rules: OdsRules[] }> {
+): Promise<{ bytes: Uint8Array; warnings: string[]; rules: OdsRules[]; pilots: OdsPilot[]; excel: boolean }> {
   let entries: ZipEntry[]
   try {
     entries = await readZip(bytes)
@@ -967,8 +968,7 @@ export async function odsToXlsx(
     rules.push({ conditional, validations: validationsFromOds(spreadsheet, areas, warnings), objects })
   }
   for (const exprs of kids(spreadsheet, "named-expressions")) definedNames.push(...namedExpressions(exprs, -1))
-  if (kids(spreadsheet, "data-pilot-tables").length)
-    warnings.add("Pivot tables (DataPilot) in .ods files don't open in Cells yet.")
+  const pilots = readPilots(spreadsheet, warnings)
 
   put(
     "xl/workbook.xml",
@@ -1008,6 +1008,8 @@ export async function odsToXlsx(
     bytes: storedZip(order.map((name) => ({ name, data: out.get(name)! }))),
     warnings: [...warnings],
     rules,
+    pilots,
+    excel,
   }
 
   function namedExpressions(exprs: XNode, sheet: number): string[] {
@@ -1042,9 +1044,12 @@ export async function openOds(bytes: Uint8Array, fileName = "Book1.ods", options
     sheet.validations = r.validations
     if (r.objects.length) sheet.objects = [...sheet.objects, ...r.objects]
   }
+  // DataPilot tables as PivotTables, laid out by Cells.
+  const pilotWarnings = new Set<string>()
+  if (converted.pilots.length) addPilots(read.workbook, converted.pilots, converted.excel, pilotWarnings)
   // Everything calculates again, as Excel does with an .ods: the saved results stand in until then.
   read.workbook.calc.rebuild(false)
   if (options.calculate !== false) read.workbook.calc.calculateNow(true)
   read.workbook.clearHistory()
-  return { ...read, warnings: [...new Set([...converted.warnings, ...read.warnings])] }
+  return { ...read, warnings: [...new Set([...converted.warnings, ...read.warnings, ...pilotWarnings])] }
 }
