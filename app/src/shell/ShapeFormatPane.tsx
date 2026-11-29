@@ -104,6 +104,7 @@ export function ShapeFormatPane({ controller, onDone }: { controller: SheetContr
                         v === "none"
                           ? { kind: "none" }
                           : { kind: "solid", color: s.fill.kind === "solid" ? s.fill.color : { theme: "accent1" } }
+                      delete s.themeFill
                     })
                   }
                 />
@@ -117,6 +118,7 @@ export function ShapeFormatPane({ controller, onDone }: { controller: SheetContr
                         onPick={(c) =>
                           change("Shape Fill", (s) => {
                             s.fill = c ? { kind: "solid", color: shapeColorOf(c) } : { kind: "none" }
+                            delete s.themeFill
                           })
                         }
                       />
@@ -134,6 +136,7 @@ export function ShapeFormatPane({ controller, onDone }: { controller: SheetContr
                             const alpha = 1 - (v ?? 0) / 100
                             s.fill = { kind: "solid", color: { ...s.fill.color, alpha: alpha < 1 ? alpha : undefined } }
                             if (s.fill.color.alpha === undefined) delete s.fill.color.alpha
+                            delete s.themeFill
                           })
                         }
                       />
@@ -185,6 +188,7 @@ export function ShapeFormatPane({ controller, onDone }: { controller: SheetContr
                       onCommit={(v) =>
                         change("Outline Weight", (s) => {
                           s.line = { ...s.line, width: v ?? 0.75 }
+                          delete s.themeLine
                         })
                       }
                     />

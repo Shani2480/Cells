@@ -248,7 +248,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 
 - [x] 1 .xlsb opens rich text, conditional formats, validation, PivotTables, external links, connections
 - [x] 2 .ods: a conditional formats + validation ✅, b pictures + shapes ✅, c charts ✅, d DataPilot ✅
-- [ ] 3 Themes: a Effects, b data bar / colour scale colours, c chart lumMod colours, d CF Custom Format
+- [ ] 3 Themes: a Effects ✅, b data bar / colour scale colours, c chart lumMod colours, d CF Custom Format
 - [ ] 4 Equations: a math font, Normal Text, size, alignment; b Unicode/LaTeX; c in-place editing; d Ink Equation
 - [ ] 5 0.10.0 release notes and hints
 
@@ -265,7 +265,8 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
   shape is typed as plain text (one format for all of it);~~ (done in Phase 9) Graphics Fill for icons; ~~the Size dialog (Format Shape
   pane).~~ (done in Phase 9) ~~Spelling doesn't check text in shapes yet.~~ (done in Phase 9)
 
-- Themes: Effects (the gallery is shown but not built: Cells' shapes don't use the theme's effect styles yet);
+- Themes: ~~Effects (the gallery is shown but not built: Cells' shapes don't use the theme's effect styles yet)~~ (built
+  in Phase 9; theme fills and lines in Phase 10);
   ~~Customize Colors and Customize Fonts (custom sets); Save Current Theme~~ (done in Phase 9; Reset to Theme from
   Template is Word's and PowerPoint's, Excel has none). ~~Conditional
   formats and colours in charts read from a file keep their colours (Excel's follow the theme).~~ (done in Phase 9;

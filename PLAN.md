@@ -457,7 +457,7 @@ Name Box lists, live Flash Fill, .xlsb and .ods).
   - ✅ Page Layout › Effects: Office's 15 effect schemes (taken from Office's .eftx files), kept in the theme and
     written as its format scheme. Shape Format › Shape Styles: Excel's 6 × 7 theme styles; the lower rows give a
     shape a theme effect (Excel's effectRef), drawn from the workbook's effects (shadows and glows; bevels,
-    reflections and 3-D show in Excel only; the style's gradient fills are drawn solid). Checked in Excel 365.
+    reflections and 3-D show in Excel only). Checked in Excel 365. (Phase 10: theme fills and lines too, below.)
   - ✅ Insert › Screenshot: taken with the system's own picker (Linux: the XDG desktop portal's interactive
     screenshot; macOS: screencapture -i; Windows and browsers: the webview's screen picker), inserted as a picture.
     Off on Android. Not yet tried by hand on Windows or macOS (can't be built here); Excel's gallery of open windows
@@ -896,7 +896,15 @@ included, on-device and opt-in.
   where they don't count. Limits: grouped items open ungrouped and aren't saved; calculated fields and items, label
   and value filters, and % of parent, % running total and rank aren't saved; a database or external source opens as
   plain cells.
-- ⬜ 3. Themes: ⬜ a. Effects: shapes use the theme's effect styles (effectRef), so the Effects gallery changes them;
+- 🔄 3. Themes: ✅ a. Effects: Shape Styles are made as Excel makes them, of the theme's fill, line and effect styles
+  (fillRef, lnRef, effectRef) in the column's colour, so Page Layout › Effects changes a shape's gradients, outline
+  widths, colours and double lines as well as its effects; the six rows corrected to Excel's (outline styles, the
+  Colored Fill outline at 15 %, Subtle Effect's dark text, Moderate Effect's outline). Excel's styled shapes read as
+  such and save back as references with nothing of their own in spPr, as Excel writes them; choosing a fill of the
+  shape's own, or an outline weight, ends the theme's. The Effects gallery tiles show each scheme's fills. Checked:
+  Excel's 42 styles under Office, Frosted Glass and Glossy effects, Cells' saved file drawn by Excel 365 the same as
+  Excel's own; Cells' drawing alongside (same gradients and outlines). Limits: thick-thin lines are drawn as two
+  equal lines; bevels, reflections and 3-D still show in Excel only; an .ods saves the theme fill as its colour.
   ⬜ b. data bar and colour scale colours follow the theme; ⬜ c. a chart's fixed colour with lumMod/lumOff etc. drawn
   as Excel draws it; ⬜ d. Custom Format… for a conditional formatting rule (Format Cells' Number, Font, Border, Fill).
 - ⬜ 4. Equations: ⬜ a. a bundled math font (STIX Two Math), Normal Text, the equation's font size and alignment;

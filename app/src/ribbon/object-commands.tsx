@@ -2,7 +2,7 @@ import { colorCss, isChart, type DashStyle, type ShapeColor, type SheetShape } f
 import { presetGeometry, SHAPE_GALLERY } from "@/drawing/geometry"
 import { pickPicture, pictureSize } from "@/drawing/pictures"
 import { WORDART_STYLES } from "@/drawing/wordart"
-import { themeEffectFilter } from "@/drawing/render"
+import { themeEffectFilter, themeFillPaint, themeLineWidth } from "@/drawing/render"
 import { applyShapeStyle, SHAPE_STYLES, type ShapeStyle } from "@/drawing/shape-styles"
 import { ASPECT_RATIOS } from "@/drawing/crop"
 import { ColorPanel, shapeColorOf } from "./colors"
@@ -294,12 +294,15 @@ const shapes = (env: RibbonEnv) => env.c.objects.drawings().filter((o): o is She
 /** A style's picture in the gallery: a rounded box in its fill, outline and effect, with "Abc" in its text colour. */
 function styleTile(env: RibbonEnv, s: ShapeStyle, id: string): string {
   const theme = env.c.wb.theme
-  const fill = s.fill.kind === "solid" ? colorCss(s.fill.color, theme).hex : "none"
+  const own = s.fill.kind === "solid" ? s.fill.color : { theme: "accent1" as const }
+  const paint = themeFillPaint(`${id}f`, s.themeFill, theme, own)
   const line = s.line.color ? colorCss(s.line.color, theme).hex : "none"
-  const fx = s.effect ? themeEffectFilter(id, s.effect, theme, fill) : ""
+  const width = s.line.style ? themeLineWidth(s.line.style, theme) : 0
+  const fx = s.effect ? themeEffectFilter(id, s.effect, theme, colorCss(own, theme).hex) : ""
+  const defs = fx + paint.defs
   return (
-    `${fx ? `<defs>${fx}</defs>` : ""}<rect x="4" y="4" width="48" height="28" rx="3" fill="${fill}" stroke="${line}"` +
-    ` stroke-width="${Math.max(0.75, s.line.width)}"${fx ? ` filter="url(#${id})"` : ""}/>` +
+    `${defs ? `<defs>${defs}</defs>` : ""}<rect x="4" y="4" width="48" height="28" rx="3"${paint.attr} stroke="${line}"` +
+    ` stroke-width="${Math.max(0.75, width)}"${fx ? ` filter="url(#${id})"` : ""}/>` +
     `<text x="28" y="22" text-anchor="middle" font-size="11" fill="${colorCss(s.text, theme).hex}">Abc</text>`
   )
 }
@@ -320,7 +323,7 @@ const shapeStylesPanel: MenuEntry = {
               aria-label={s.name}
               onClick={() => {
                 env.c.objects.update("Shape Style", (o) => {
-                  if (!isChart(o) && o.kind === "shape" && !o.connector && !o.ink) applyShapeStyle(o, s)
+                  if (!isChart(o) && o.kind === "shape" && !o.connector && !o.ink) applyShapeStyle(o, s, env.c.wb.theme)
                 })
                 close()
               }}
@@ -501,6 +504,7 @@ export function objectCommands(): Command[] {
           env.c.objects.update("Shape Fill", (o) => {
             if (isChart(o) || o.kind !== "shape" || o.connector) return
             o.fill = color ? { kind: "solid", color } : { kind: "none" }
+            delete o.themeFill
           }),
         ),
       ],
@@ -534,6 +538,7 @@ export function objectCommands(): Command[] {
           if (isChart(o) || o.kind === "group" || o.kind === "slicer" || o.kind === "timeline") return
           const line = o.kind === "shape" ? o.line : (o.line ?? { color: { theme: "dk1" }, width: w })
           o.line = { ...line, width: w, color: line.color ?? { theme: "dk1" } }
+          if (o.kind === "shape") delete o.themeLine
         }),
       pressed: (env) => shapes(env)[0]?.line.width === w,
     })),

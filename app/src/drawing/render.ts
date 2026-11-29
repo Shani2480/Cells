@@ -4,9 +4,15 @@ import { layoutEquation, type MathBox } from "./math"
 import {
   colorCss,
   effectLooks,
+  fillLooks,
   isChart,
+  lineLooks,
+  styleColorHex,
   type DrawingObject,
   type EffectLook,
+  type FillLook,
+  type LineLook,
+  type StyleColor,
   type InkStroke,
   type ShapeColor,
   type ShapeFill,
@@ -290,6 +296,97 @@ export function themeEffectFilter(id: string, effect: 1 | 2 | 3, theme: Theme, o
   return `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%">${parts.join("")}${inner}<feMerge>${nodes.join("")}</feMerge></filter>`
 }
 
+const fillCache = new Map<string, FillLook[]>()
+const lineCache = new Map<string, LineLook[]>()
+
+function themeLineLook(idx: 1 | 2 | 3, theme: Theme): LineLook {
+  const scheme = theme.effects?.scheme ?? ""
+  let list = lineCache.get(scheme)
+  if (!list) lineCache.set(scheme, (list = lineLooks(scheme || undefined)))
+  return list[idx - 1]
+}
+
+/** The theme's line width (points) for a line style 1–3. */
+export const themeLineWidth = (idx: 1 | 2 | 3, theme: Theme): number => themeLineLook(idx, theme).width
+
+/**
+ * A shape's outline in a theme line style, as SVG stroke attributes: the style's width and colour changes on the
+ * outline's colour. A compound line (double, thick-thin, triple) also gives a mask that cuts its gaps.
+ */
+function themeStroke(
+  id: string,
+  idx: 1 | 2 | 3,
+  line: ShapeLine,
+  theme: Theme,
+  paths: string[],
+): { attr: string; mask: string } {
+  if (!line.color) return { attr: ` stroke="none"`, mask: "" }
+  const look = themeLineLook(idx, theme)
+  const own = colorCss(line.color, theme)
+  const c = styleColorHex(look.color, own.hex)
+  const alpha = c.alpha * own.alpha
+  const w = Math.max(0.75, look.width * PT)
+  const dash = line.dash && DASHES[line.dash] ? ` stroke-dasharray="${DASHES[line.dash](w)}"` : ""
+  const attr = ` stroke="${c.hex}" stroke-width="${n(w)}"${alpha < 1 ? ` stroke-opacity="${n(alpha)}"` : ""}${dash}`
+  if (look.compound === "sng") return { attr, mask: "" }
+  // The gaps between the lines, as black strokes along the middle of a mask (a white one keeps a triple's middle
+  // line): a double line is three equal bands; thick-thin is drawn as two equal lines with a narrower gap.
+  const gaps = look.compound === "tri" ? [[w * 0.6, w * 0.2]] : look.compound === "dbl" ? [[w / 3, 0]] : [[w * 0.2, 0]]
+  const cut = gaps
+    .map(([gw, keep]) =>
+      paths
+        .map(
+          (d) =>
+            `<path d="${d}" fill="none" stroke="black" stroke-width="${n(gw)}"/>` +
+            (keep ? `<path d="${d}" fill="none" stroke="white" stroke-width="${n(keep)}"/>` : ""),
+        )
+        .join(""),
+    )
+    .join("")
+  const mask =
+    `<mask id="${id}" maskUnits="userSpaceOnUse" x="-50%" y="-50%" width="200%" height="200%">` +
+    paths.map((d) => `<path d="${d}" fill="none" stroke="white" stroke-width="${n(w + 1)}"/>`).join("") +
+    cut +
+    `</mask>`
+  return { attr: `${attr} mask="url(#${id})"`, mask }
+}
+
+/**
+ * A theme fill style (1–3) in a colour, as SVG: a gradient's definition and the fill attribute that uses it (a solid
+ * style gives no definition).
+ */
+export function themeFillPaint(
+  id: string,
+  idx: 1 | 2 | 3,
+  theme: Theme,
+  color: ShapeColor,
+): { defs: string; attr: string } {
+  const scheme = theme.effects?.scheme ?? ""
+  let list = fillCache.get(scheme)
+  if (!list) fillCache.set(scheme, (list = fillLooks(scheme || undefined)))
+  const look = list[idx - 1]
+  const own = colorCss(color, theme)
+  const paintOf = (c: StyleColor) => {
+    const v = styleColorHex(c, own.hex)
+    return { hex: v.hex, alpha: v.alpha * own.alpha }
+  }
+  if (look.kind === "none") return { defs: "", attr: ` fill="none"` }
+  if (look.kind === "solid") {
+    const p = paintOf(look.color)
+    return { defs: "", attr: ` fill="${p.hex}"${p.alpha < 1 ? ` fill-opacity="${n(p.alpha)}"` : ""}` }
+  }
+  const stops = look.stops
+    .map((s) => {
+      const p = paintOf(s.color)
+      return `<stop offset="${n(s.pos)}" stop-color="${p.hex}"${p.alpha < 1 ? ` stop-opacity="${n(p.alpha)}"` : ""}/>`
+    })
+    .join("")
+  const defs = look.path
+    ? `<radialGradient id="${id}" cx="${n(look.path.cx)}" cy="${n(look.path.cy)}" r="0.71">${stops}</radialGradient>`
+    : `<linearGradient id="${id}" gradientTransform="rotate(${n(look.angle)} 0.5 0.5)">${stops}</linearGradient>`
+  return { defs, attr: ` fill="url(#${id})"` }
+}
+
 /** An object's SVG content in its own box (0,0)–(w,h), not rotated. */
 export function objectSvg(o: DrawingObject, w: number, h: number, theme: Theme, measure: Measure = estimate): string {
   if (o.kind === "picture" && o.signature) return signatureSvg(o.signature, w, h, theme)
@@ -336,7 +433,8 @@ export function objectSvg(o: DrawingObject, w: number, h: number, theme: Theme, 
   if (o.ink) return inkSvg(o.ink.strokes, w, h)
   const g = shapeGeometry(o, w, h)
   const id = `o${o.id}`
-  const stroke = strokeAttr(o.line, theme)
+  const themedLine = o.themeLine && o.line.color ? themeStroke(`${id}lm`, o.themeLine, o.line, theme, g.paths) : null
+  const stroke = themedLine && !themedLine.mask ? themedLine.attr : strokeAttr(o.line, theme)
   const ends = o.connector ? markers(id, o.line, theme) : { defs: "", attrs: "" }
   const fx =
     o.themeEffect && !o.shadow
@@ -348,12 +446,24 @@ export function objectSvg(o: DrawingObject, w: number, h: number, theme: Theme, 
         )
       : ""
   const filter = o.shadow ? ` filter="url(#shape-shadow)"` : fx ? ` filter="url(#${id}fx)"` : ""
-  const fill = g.open || o.connector ? ` fill="none"` : fillAttr(o.fill, theme)
+  const themed =
+    o.themeFill && o.fill.kind === "solid" && !g.open && !o.connector
+      ? themeFillPaint(`${id}tf`, o.themeFill, theme, o.fill.color)
+      : null
+  const fill = g.open || o.connector ? ` fill="none"` : themed ? themed.attr : fillAttr(o.fill, theme)
+  // A compound theme line is drawn over the shape on its own, masked to its lines.
+  const compound = themedLine?.mask ? themedLine : null
   const shapes =
-    g.paths.map((d) => `<path d="${d}" fill-rule="evenodd"${fill}${stroke}${ends.attrs}${filter}/>`).join("") +
+    g.paths
+      .map(
+        (d) =>
+          `<path d="${d}" fill-rule="evenodd"${fill}${compound ? ` stroke="none"` : stroke}${ends.attrs}${filter}/>`,
+      )
+      .join("") +
+    (compound ? g.paths.map((d) => `<path d="${d}" fill="none"${compound.attr}/>`).join("") : "") +
     (g.lines ?? []).map((d) => `<path d="${d}" fill="none"${stroke}/>`).join("")
   const text = o.text && !o.connector ? textSvg(o.text, g.text, theme, measure, o.wordArt) : ""
-  const defs = ends.defs + fx
+  const defs = ends.defs + fx + (themed?.defs ?? "") + (compound?.mask ?? "")
   return `${defs ? `<defs>${defs}</defs>` : ""}${shapes}${text}`
 }
 

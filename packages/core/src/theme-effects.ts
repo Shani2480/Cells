@@ -1,7 +1,8 @@
 /**
  * Page Layout › Themes › Effects: a theme's format scheme (DrawingML's a:fmtScheme), kept as its XML so Excel gets it
- * exactly, and the parts of its three effect styles Cells draws (shadows and glows; bevels, reflections and 3-D show
- * in Excel). A shape's theme effect (the effect rows of Shape Styles, Excel's effectRef) picks one of the three.
+ * exactly, and what Cells draws of it: its three fill styles (solid and gradient), line widths and effect styles
+ * (shadows and glows; bevels, reflections and 3-D show in Excel). A shape's theme fill, line and effect (Shape Styles,
+ * Excel's fillRef, lnRef and effectRef) each pick one of the three.
  */
 
 export type ThemeEffects = { name: string; scheme: string }
@@ -69,4 +70,153 @@ export function effectLooks(scheme: string = OFFICE_EFFECTS.scheme): EffectLook[
     if (/<a:softEdge\b/.test(xml)) look.other.push("soft edges")
     return look
   })
+}
+
+/** A colour change in a theme style, in the order the file gives them (DrawingML applies them so). */
+export type ColorMod = { kind: "lumMod" | "lumOff" | "satMod" | "tint" | "shade" | "alpha"; val: number }
+
+/** A stop's colour: the shape's own (phClr) or a fixed one, changed by `mods`. */
+export type StyleColor = { rgb?: string; mods: ColorMod[] }
+
+/**
+ * One of a format scheme's three fill styles (Excel's fillRef 1–3, the Shape Styles rows' fills): solid or a
+ * gradient in the shape's colour; `angle` in degrees for a linear one, `path` with its centre (0–1) for a radial one.
+ * A picture or pattern fill shows as the shape's colour.
+ */
+export type FillLook =
+  | { kind: "none" }
+  | { kind: "solid"; color: StyleColor }
+  | {
+      kind: "gradient"
+      stops: { pos: number; color: StyleColor }[]
+      angle: number
+      path?: { cx: number; cy: number }
+    }
+
+const MODS = new Set(["lumMod", "lumOff", "satMod", "tint", "shade", "alpha"])
+
+function styleColor(xml: string): StyleColor {
+  const rgb = /<a:srgbClr\s+val="([0-9A-Fa-f]{6})"/.exec(xml)?.[1]
+  const mods: ColorMod[] = []
+  for (const m of xml.matchAll(/<a:(\w+)\s+val="(-?\d+)"\s*\/>/g))
+    if (MODS.has(m[1])) mods.push({ kind: m[1] as ColorMod["kind"], val: Number(m[2]) / 100000 })
+  return rgb ? { rgb: rgb.toUpperCase(), mods } : { mods }
+}
+
+/** The three fill styles of a format scheme (Office's when none is given). */
+export function fillLooks(scheme: string = OFFICE_EFFECTS.scheme): FillLook[] {
+  const list = /<a:fillStyleLst>([\s\S]*?)<\/a:fillStyleLst>/.exec(scheme)?.[1] ?? ""
+  const fills = [
+    ...list.matchAll(/<a:(solidFill|gradFill|noFill|blipFill|pattFill)\b[^>]*?(?:\/>|>([\s\S]*?)<\/a:\1>)/g),
+  ]
+  return [0, 1, 2].map((i): FillLook => {
+    const f = fills[i]
+    if (!f) return { kind: "solid", color: { mods: [] } }
+    if (f[1] === "noFill") return { kind: "none" }
+    if (f[1] !== "gradFill")
+      return { kind: "solid", color: f[1] === "solidFill" ? styleColor(f[2] ?? "") : { mods: [] } }
+    const body = f[2] ?? ""
+    const stops = [...body.matchAll(/<a:gs\s+pos="(\d+)"\s*>([\s\S]*?)<\/a:gs>/g)].map((g) => ({
+      pos: Number(g[1]) / 100000,
+      color: styleColor(g[2]),
+    }))
+    if (!stops.length) return { kind: "solid", color: { mods: [] } }
+    const path = /<a:path\b[^>]*>([\s\S]*?)<\/a:path>|<a:path\b[^>]*\/>/.exec(body)
+    if (path) {
+      const rect = /<a:fillToRect\b([^>]*)\/>/.exec(path[1] ?? "")?.[1] ?? ""
+      const l = (attr(rect, "l") ?? 0) / 100000
+      const t = (attr(rect, "t") ?? 0) / 100000
+      const r = (attr(rect, "r") ?? 0) / 100000
+      const b = (attr(rect, "b") ?? 0) / 100000
+      return { kind: "gradient", stops, angle: 0, path: { cx: (l + 1 - r) / 2, cy: (t + 1 - b) / 2 } }
+    }
+    const lin = /<a:lin\b([^>]*)\/>/.exec(body)?.[1] ?? ""
+    return { kind: "gradient", stops, angle: (attr(lin, "ang") ?? 0) / 60000 }
+  })
+}
+
+/** One of a format scheme's three line styles (Excel's lnRef): width in points, colour, single or compound line. */
+export type LineLook = { width: number; color: StyleColor; compound: "sng" | "dbl" | "thickThin" | "thinThick" | "tri" }
+
+const COMPOUND = new Set(["sng", "dbl", "thickThin", "thinThick", "tri"])
+
+/** The three line styles of a format scheme (Office's: 1, 1.5 and 2 pt in the shape's colour). */
+export function lineLooks(scheme: string = OFFICE_EFFECTS.scheme): LineLook[] {
+  const list = /<a:lnStyleLst>([\s\S]*?)<\/a:lnStyleLst>/.exec(scheme)?.[1] ?? ""
+  const lines = [...list.matchAll(/<a:ln\b([^>]*?)(?:\/>|>([\s\S]*?)<\/a:ln>)/g)]
+  return [0, 1, 2].map((i) => {
+    const l = lines[i]
+    const cmpd = /\bcmpd="(\w+)"/.exec(l?.[1] ?? "")?.[1] ?? "sng"
+    const fill = /<a:solidFill>([\s\S]*?)<\/a:solidFill>/.exec(l?.[2] ?? "")?.[1]
+    return {
+      width: round(l ? (attr(l[1], "w") ?? 9525) / 12700 : [1, 1.5, 2][i]),
+      color: fill ? styleColor(fill) : { mods: [] },
+      compound: (COMPOUND.has(cmpd) ? cmpd : "sng") as LineLook["compound"],
+    }
+  })
+}
+
+/** The three line styles' widths in points. */
+export const lineWidths = (scheme?: string): number[] => lineLooks(scheme).map((l) => l.width)
+
+/** A style colour on the shape's own colour (hex "RRGGBB"): its changes applied in order. */
+export function styleColorHex(c: StyleColor, own: string): { hex: string; alpha: number } {
+  let [h, s, l] = toHsl(c.rgb ?? own.replace(/^#/, ""))
+  let alpha = 1
+  for (const m of c.mods) {
+    if (m.kind === "alpha") alpha = m.val
+    else if (m.kind === "lumMod") l *= m.val
+    else if (m.kind === "lumOff") l += m.val
+    else if (m.kind === "satMod") s *= m.val
+    else {
+      // Tint and shade work in linear light (as Office does).
+      const lin = toRgb(h, s, l).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      const out = lin.map((v) => (m.kind === "shade" ? v * m.val : 1 - (1 - v) * m.val))
+      ;[h, s, l] = toHsl(
+        out
+          .map((v) => Math.round(clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255))
+          .map((v) => v.toString(16).padStart(2, "0"))
+          .join(""),
+      )
+    }
+    s = clamp(s)
+    l = clamp(l)
+  }
+  const hex = toRgb(h, s, l)
+    .map((v) =>
+      Math.round(v * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")
+  return { hex: `#${hex.toUpperCase()}`, alpha }
+}
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+
+function toHsl(hex: string): [number, number, number] {
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return [0, 0, l]
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6
+  return [h, s, l]
+}
+
+function toRgb(h: number, s: number, l: number): number[] {
+  if (s === 0) return [l, l, l]
+  const hue = (p: number, q: number, t: number) => {
+    if (t < 0) t += 1
+    if (t > 1) t -= 1
+    if (t < 1 / 6) return p + (q - p) * 6 * t
+    if (t < 1 / 2) return q
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
+    return p
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s
+  const p = 2 * l - q
+  return [hue(p, q, h + 1 / 3), hue(p, q, h), hue(p, q, h - 1 / 3)]
 }

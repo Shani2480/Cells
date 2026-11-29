@@ -178,6 +178,13 @@ export type SheetShape = ObjectBase & {
    * Effects, so Page Layout › Effects changes it. An own shadow (Shape Effects) takes its place.
    */
   themeEffect?: 1 | 2 | 3
+  /**
+   * One of the theme's fill styles (Shape Styles' fills; Excel's fillRef): the fill's colour drawn as the theme's
+   * solid or gradient fill, so Page Layout › Effects changes it. Choosing a fill of its own ends it.
+   */
+  themeFill?: 1 | 2 | 3
+  /** One of the theme's line styles (Excel's lnRef): the outline's width comes from the theme. */
+  themeLine?: 1 | 2 | 3
   /** Ink drawn with the Draw tab's pens (geometry "ink"): drawn as its strokes, kept in files as InkML. */
   ink?: { strokes: InkStroke[] }
 }

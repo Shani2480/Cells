@@ -182,6 +182,14 @@ function readLine(ln: XNode | undefined, base: ShapeLine, ph?: ShapeColor): Shap
   return out
 }
 
+/** An outline whose width and colour its style gives (lnRef): only its dashes and ends, when it has them. */
+function themeLineXml(l: ShapeLine): string {
+  const dash = l.dash && l.dash !== "solid" ? `<a:prstDash val="${l.dash}"/>` : ""
+  const head = l.head && l.head !== "none" ? `<a:headEnd type="${l.head}"/>` : ""
+  const tail = l.tail && l.tail !== "none" ? `<a:tailEnd type="${l.tail}"/>` : ""
+  return dash || head || tail ? `<a:ln>${dash}${head}${tail}</a:ln>` : ""
+}
+
 export function lineXml(l: ShapeLine): string {
   const fill = l.color ? `<a:solidFill>${colorXml(l.color)}</a:solidFill>` : "<a:noFill/>"
   const dash = l.dash && l.dash !== "solid" ? `<a:prstDash val="${l.dash}"/>` : ""
@@ -496,6 +504,14 @@ export function readObject(
     const effectRef = num(at(kid(kid(node, "style"), "effectRef"), "idx"))
     if (effectRef >= 1 && effectRef <= 3 && !kid(spPr, "effectLst") && !shape.wordArt)
       shape.themeEffect = effectRef as 1 | 2 | 3
+    // The theme's fill and line styles, when the shape's own properties leave them to its style.
+    const fillRef = num(at(kid(kid(node, "style"), "fillRef"), "idx"))
+    if (fillRef >= 1 && fillRef <= 3 && !readFill(spPr) && fill.kind === "solid" && !connector)
+      shape.themeFill = fillRef as 1 | 2 | 3
+    const lnRef = num(at(kid(kid(node, "style"), "lnRef"), "idx"))
+    const ln = kid(spPr, "ln")
+    if (lnRef >= 1 && lnRef <= 3 && line.color && at(ln, "w") === undefined && !kid(ln, "noFill"))
+      shape.themeLine = lnRef as 1 | 2 | 3
     return shape
   }
   if (node.local === "pic") {
@@ -630,10 +646,13 @@ export function objectXml(o: DrawingObject, box: ChildBox, w: ObjectWriter): str
           .map(([n, v]) => `<a:gd name="${n}" fmla="val ${Math.round(v)}"/>`)
           .join("")
       : ""
+    // Theme styles (Shape Styles): left to the shape's style, which names them in the shape's colours.
+    const themedFill = !!o.themeFill && o.fill.kind === "solid" && !o.connector
+    const themedLine = !!o.themeLine && !!o.line.color
     const spPr =
       `<xdr:spPr>${xfrmXml(o, box)}${o.geometry === "custom" && o.custom?.length ? custGeomXml(o.custom, e(box.w), e(box.h)) : `<a:prstGeom prst="${geom}"><a:avLst>${av}</a:avLst></a:prstGeom>`}` +
-      (o.connector ? "" : fillXml(o.fill)) +
-      lineXml(o.line) +
+      (o.connector || themedFill ? "" : fillXml(o.fill)) +
+      (themedLine ? themeLineXml(o.line) : lineXml(o.line)) +
       (o.shadow
         ? `<a:effectLst><a:outerShdw blurRad="50800" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:prstClr val="black"><a:alpha val="40000"/></a:prstClr></a:outerShdw></a:effectLst>`
         : "") +
@@ -646,11 +665,14 @@ export function objectXml(o: DrawingObject, box: ChildBox, w: ObjectWriter): str
       return `<xdr:cxnSp macro="">${nv("nvCxnSpPr", cxn)}${spPr}</xdr:cxnSp>`
     }
     const txBox = o.textBox ? ` txBox="1"` : ""
-    // A theme effect: a style naming it (its fill and line are the shape's own, set in spPr; text stays dark 1).
+    // The style naming the theme's fill, line and effect (what spPr sets is the shape's own; text stays dark 1).
+    const effect = o.themeEffect && !o.shadow ? o.themeEffect : 0
+    const none = `<a:scrgbClr r="0" g="0" b="0"/>`
     const style =
-      o.themeEffect && !o.shadow
-        ? `<xdr:style><a:lnRef idx="0"><a:scrgbClr r="0" g="0" b="0"/></a:lnRef><a:fillRef idx="0"><a:scrgbClr r="0" g="0" b="0"/></a:fillRef>` +
-          `<a:effectRef idx="${o.themeEffect}"><a:schemeClr val="${effectColor(o)}"/></a:effectRef>` +
+      effect || themedFill || themedLine
+        ? `<xdr:style><a:lnRef idx="${themedLine ? o.themeLine : 0}">${themedLine ? colorXml(o.line.color!) : none}</a:lnRef>` +
+          `<a:fillRef idx="${themedFill ? o.themeFill : 0}">${themedFill && o.fill.kind === "solid" ? colorXml(o.fill.color) : none}</a:fillRef>` +
+          `<a:effectRef idx="${effect}">${effect ? `<a:schemeClr val="${effectColor(o)}"/>` : none}</a:effectRef>` +
           `<a:fontRef idx="minor"><a:schemeClr val="dk1"/></a:fontRef></xdr:style>`
         : ""
     return (

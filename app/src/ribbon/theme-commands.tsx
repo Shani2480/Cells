@@ -8,7 +8,7 @@ import {
   type ThemeSlot,
 } from "@cells/core"
 import { useState } from "react"
-import { themeEffectFilter } from "@/drawing/render"
+import { themeEffectFilter, themeFillPaint } from "@/drawing/render"
 import { updateSettings, useSettings } from "@/settings/settings"
 import type { CustomThemeColors, CustomThemeFonts } from "@/settings/shared"
 import { ContextMenu, type MenuItem } from "@/shell/ContextMenu"
@@ -114,10 +114,13 @@ function withEffects(theme: Theme, effects: ThemeEffects | undefined): Theme {
 function EffectsTile({ theme, effects, id }: { theme: Theme; effects: ThemeEffects | undefined; id: string }) {
   const t = withEffects(theme, effects)
   const shapes = ([1, 2, 3] as const).map((n, i) => {
-    const color = `#${theme.colors[(["accent1", "accent2", "accent3"] as const)[i]]}`
-    const fx = themeEffectFilter(`${id}-${n}`, n, t, color)
+    const slot = (["accent1", "accent2", "accent3"] as const)[i]
+    const fx = themeEffectFilter(`${id}-${n}`, n, t, `#${theme.colors[slot]}`)
+    // Each in the scheme's fill style of the same number, as Excel's tiles.
+    const paint = themeFillPaint(`${id}-f${n}`, n, t, { theme: slot })
+    const defs = fx + paint.defs
     return (
-      `${fx ? `<defs>${fx}</defs>` : ""}<rect x="${6 + i * 22}" y="${10 + (i % 2) * 4}" width="18" height="18" rx="4" fill="${color}"` +
+      `${defs ? `<defs>${defs}</defs>` : ""}<rect x="${6 + i * 22}" y="${10 + (i % 2) * 4}" width="18" height="18" rx="4"${paint.attr}` +
       `${fx ? ` filter="url(#${id}-${n})"` : ""}/>`
     )
   })

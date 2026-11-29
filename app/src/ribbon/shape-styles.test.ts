@@ -3,6 +3,8 @@ import { isChart, type SheetShape } from "@cells/core"
 import { objectSvg, themeEffectFilter } from "@/drawing/render"
 import { applyShapeStyle, SHAPE_STYLES } from "@/drawing/shape-styles"
 import { SheetController } from "@/sheet/controller"
+import { allCommands } from "./commands"
+import type { RibbonEnv } from "./registry"
 import { OFFICE_EFFECT_SCHEMES } from "./theme-commands"
 
 const glowEdge = OFFICE_EFFECT_SCHEMES.find((s) => s.label === "Glow Edge")!.effects!
@@ -55,6 +57,45 @@ describe("Shape Styles and Theme Effects", () => {
     // Extreme Shadow's is a long, soft shadow.
     const extreme = OFFICE_EFFECT_SCHEMES.find((s) => s.label === "Extreme Shadow")!.effects!
     expect(themeEffectFilter("x", 3, { ...c.wb.theme, effects: extreme }, "#123456")).toContain('dy="12"')
+  })
+
+  it("draws a style's fill, outline and effect from the theme's styles, so Effects changes them", () => {
+    const c = new SheetController()
+    const o = c.objects.insertShape("rect")
+    c.objects.update("Shape Style", (x) => {
+      // Moderate Effect - Accent 1: fill style 3 (a gradient), line style 1, effect 2.
+      if (!isChart(x) && x.kind === "shape") applyShapeStyle(x, SHAPE_STYLES[4][1], c.wb.theme)
+    })
+    const s = c.sheet.objects.find((x) => x.id === o.id) as SheetShape
+    expect([s.themeFill, s.themeLine, s.themeEffect, s.line.width]).toEqual([3, 1, 2, 1])
+    // Office's third fill: a top-to-bottom gradient of the accent, lighter at the top.
+    const office = objectSvg(s, 100, 60, c.wb.theme)
+    expect(office).toContain(`<linearGradient id="o${s.id}tf" gradientTransform="rotate(90 0.5 0.5)">`)
+    expect(office).toContain(`fill="url(#o${s.id}tf)"`)
+    const stops = [...office.matchAll(/stop-color="#([0-9A-F]{6})"/g)].map((m) => parseInt(m[1].slice(0, 2), 16))
+    expect(stops).toHaveLength(3)
+    expect(stops[0]).toBeGreaterThan(stops[2])
+    // Glossy: other gradients and a 4.33 pt thick-thin outline, drawn as two lines.
+    const glossy = OFFICE_EFFECT_SCHEMES.find((x) => x.label === "Glossy")!.effects!
+    const t = { ...c.wb.theme, effects: glossy }
+    expect(objectSvg(s, 100, 60, t)).not.toEqual(office)
+    const thick = objectSvg({ ...s, themeLine: 2 }, 100, 60, t)
+    expect(thick).toContain(`mask="url(#o${s.id}lm)"`)
+    expect(thick).toContain('stroke-width="5.77"')
+  })
+
+  it("a fill or outline weight of the shape's own ends its theme fill or line", () => {
+    const c = new SheetController()
+    const o = c.objects.insertShape("rect")
+    c.objects.update("Shape Style", (x) => {
+      if (!isChart(x) && x.kind === "shape") applyShapeStyle(x, SHAPE_STYLES[5][1], c.wb.theme)
+    })
+    const get = () => c.sheet.objects.find((x) => x.id === o.id) as SheetShape
+    expect(get().themeFill).toBe(3)
+    const env = { c, copy() {}, paste() {}, dialog() {}, toggleRibbon() {}, backstage() {} } as RibbonEnv
+    void allCommands().find((x) => x.id === "ShapeOutlineWeight:3")!.run!(env)
+    expect(get().themeLine).toBeUndefined()
+    expect(get().themeFill).toBe(3)
   })
 
   it("picking Effects changes the theme as one step to undo", () => {
