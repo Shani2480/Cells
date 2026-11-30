@@ -1,4 +1,4 @@
-import { BUILTIN_EQUATIONS, isEquation, MATH_STRUCTURES, MATH_SYMBOLS, parseLinear } from "@cells/core"
+import { BUILTIN_EQUATIONS, isEquation, MATH_STRUCTURES, MATH_SYMBOLS, parseLinear, type MathList } from "@cells/core"
 import { layoutEquation } from "@/drawing/math"
 import { useMathFontReady } from "@/drawing/math-font"
 import { canvasMeasure } from "@/drawing/render"
@@ -12,10 +12,21 @@ import type { Command, MenuEntry, RibbonEnv } from "./registry"
  */
 
 /** An equation drawn for a menu or a ribbon picture (`size`: its text in pixels). */
-export function MathPicture({ linear, size, label }: { linear: string; size: number; label?: string }) {
+export function MathPicture({
+  linear,
+  list,
+  size,
+  label,
+}: {
+  linear?: string
+  /** The equation itself, in place of its linear text. */
+  list?: MathList
+  size: number
+  label?: string
+}) {
   // Drawn again once the math font is in.
   useMathFontReady()
-  const [box] = layoutEquation([parseLinear(linear)], size, "currentColor", canvasMeasure)
+  const [box] = layoutEquation([list ?? parseLinear(linear ?? "")], size, "currentColor", canvasMeasure)
   if (!box) return null
   const pad = 1
   const w = Math.ceil(box.w + pad * 2)
@@ -195,7 +206,7 @@ export function equationCommands(): Command[] {
         env.c.objects.insertEquation()
         env.c.shell.showTab?.("TabEquationToolsDesign")
       },
-      menu: [galleryPanel, "-", "EquationInsertNew"],
+      menu: [galleryPanel, "-", "EquationInsertNew", "EquationInk"],
     },
     {
       id: "EquationInsertNew",
@@ -205,6 +216,13 @@ export function equationCommands(): Command[] {
         env.c.objects.insertEquation()
         env.c.shell.showTab?.("TabEquationToolsDesign")
       },
+    },
+    {
+      id: "EquationInk",
+      label: "Ink Equation",
+      description:
+        "Write an equation by hand, with a pen, finger or mouse, and it becomes one you can edit. It's read on this device.",
+      run: (env) => env.dialog("inkEquation"),
     },
     {
       id: "EquationConvert",

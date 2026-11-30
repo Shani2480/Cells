@@ -119,6 +119,7 @@ const PICTURES: Record<string, LucideIcon> = {
   SignatureLineInsertMenu: L.Signature,
   OleObjectctInsert: L.FileBox,
   InsertBuildingBlocksEquationsGallery: L.Sigma,
+  EquationInk: L.PenLine,
   SymbolInsert: L.Omega,
   // Page Layout
   ThemesGallery: L.Palette,

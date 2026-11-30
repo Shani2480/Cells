@@ -921,7 +921,7 @@ included, on-device and opt-in.
   (Number, Font without name or size, Border with the outline's sides in thin lines, Fill; Clear), and the rule
   gets that format (theme colours kept as links); the quick dialog then shows Custom Format and previews it.
   Limits: Manage Rules has no Edit Rule yet, and New Rule's "Format all cells based on their values" isn't built.
-- 🔄 4. Equations: ✅ a. a bundled math font: STIX Two Math (SIL Open Font License, app/public/fonts) draws
+- ✅ 4. Equations: ✅ a. a bundled math font: STIX Two Math (SIL Open Font License, app/public/fonts) draws
   equations where Cambria Math isn't installed, loaded at start and equations redrawn once it's in; Normal Text
   (`"…"` in the linear form, Office's m:nor: upright text that isn't parsed), read and written; Home's size, bold,
   italic, underline, colour and alignment act on a selected equation (its font stays the math font; its box fits
@@ -952,9 +952,16 @@ included, on-device and opt-in.
   Professional / Linear switches between it and the linear text. Checked in Excel 365 (an equation typed this way:
   two lines, a fraction, Normal Text, a root, an empty denominator). Limits: a square root has no degree to type
   in and ∑ without limits no limits (Linear adds them); a turned equation's caret isn't turned with it;
-  ⬜ d. Ink Equation: handwriting
-  recognized on the device by a model downloaded on request (opt-in in the setup and Settings; NPU/GPU where there
-  is one, CPU otherwise).
+  ✅ d. Ink Equation (Insert › Equation ▾ and Equation › Tools, as Excel's Math Input Control): write with a pen, finger
+  or mouse, Write / Erase (a pen's eraser end too) / Undo / Clear, and the equation read so far shows built up above
+  the writing; Insert puts it in the selected equation at its caret, or in a new one. Read on the device, nothing
+  sent: Pix2Text's formula model (MFR 1.5, MIT licence, TrOCR exported to ONNX, writes LaTeX, which 4b's reader
+  builds up) run by onnxruntime-web 1.31.1 in a worker, on the graphics card through WebGPU where there's a real
+  one, else on the processor (about 4 s on one thread). Opt-in, off by default: in the setup's AI step, File ›
+  Options › AI and the window itself (`apps.cells.inkEquation`); the runtime's WebAssembly (jsDelivr) and the model
+  (Hugging Face) download once, 149 MB, each pinned and checked against its SHA-256, kept in the app's storage
+  (works offline), with Remove; the build leaves the runtime out. Limits: no NPU (WebNN isn't used); no Select and
+  Correct (rewrite or erase instead); handwriting the model misreads (a cursive x as X) has to be written again.
 - ⬜ 5. Version 0.10.0 with its release notes and hints for the new special features.
 
 ## 4. Verifying against Excel (all phases)

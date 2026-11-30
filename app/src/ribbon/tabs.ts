@@ -542,7 +542,11 @@ export const EQUATION: Tab = {
   keytip: "JE",
   contextual: true,
   groups: [
-    { id: "GroupEquationTools", label: "Tools", columns: [L("InsertBuildingBlocksEquationsGallery", "Equation")] },
+    {
+      id: "GroupEquationTools",
+      label: "Tools",
+      columns: [L("InsertBuildingBlocksEquationsGallery", "Equation"), L("EquationInk", "Ink Equation")],
+    },
     {
       id: "GroupEquationConversions",
       label: "Conversions",

@@ -64,7 +64,7 @@ The browser build keeps the same text in `localStorage["inkspire.shared-settings
   `{ name, colors, fonts: { major, minor }, colorsName?, fontsName?, effects?: { name, scheme } }` (`scheme` is the
   DrawingML `<a:fmtScheme>`). Each list is written whole; an entry that doesn't read is left out.
 - `apps.<app>`: what only one app uses (its own first-run setup; Cells' `ai`: the AI tools are on; Cells' `ocr`: scanned PDFs are read with text recognition on the
-  device; Cells' `equationInput`: `latex` when equations are typed in LaTeX, missing means Unicode; Cells' `hints`:
+  device; Cells' `equationInput`: `latex` when equations are typed in LaTeX, missing means Unicode; Cells' `inkEquation`: handwritten equations are read on the device (Ink Equation, its model downloaded); Cells' `hints`:
   feature hints are shown, missing means on; `hintsDismissed`: the ids of the hints already dismissed, replaced as a
   whole, so Show hints again can empty it). An app never
   changes another app's entry.

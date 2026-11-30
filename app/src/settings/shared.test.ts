@@ -37,6 +37,7 @@ describe("the settings file shared with Inkspire", () => {
       autoCorrect: DEFAULT_AUTOCORRECT,
       mathAutoCorrect: DEFAULT_MATH_AUTOCORRECT,
       equationInput: "unicode",
+      inkEquation: false,
       themeColors: [],
       themeFonts: [],
       savedThemes: [],

@@ -33,7 +33,14 @@
       "csp": {
         "default-src": "'self'",
         "script-src": ["'self'", "'wasm-unsafe-eval'"],
-        "connect-src": ["'self'", "ipc:", "http://ipc.localhost"],
+        "connect-src": [
+          "'self'",
+          "ipc:",
+          "http://ipc.localhost",
+          "https://cdn.jsdelivr.net",
+          "https://huggingface.co",
+          "https://*.hf.co"
+        ],
         "img-src": ["'self'", "blob:", "data:"],
         "font-src": ["'self'", "data:"],
         "style-src": ["'self'", "'unsafe-inline'"],
@@ -45,7 +52,15 @@
       },
       "devCsp": {
         "default-src": "'self' http://localhost:1430",
-        "connect-src": ["ipc:", "http://ipc.localhost", "ws://localhost:1430", "http://localhost:1430"],
+        "connect-src": [
+          "ipc:",
+          "http://ipc.localhost",
+          "ws://localhost:1430",
+          "http://localhost:1430",
+          "https://cdn.jsdelivr.net",
+          "https://huggingface.co",
+          "https://*.hf.co"
+        ],
         "img-src": ["'self'", "blob:", "data:"],
         "font-src": ["'self'", "data:"],
         "style-src": ["'self'", "'unsafe-inline'"],

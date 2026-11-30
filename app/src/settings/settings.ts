@@ -40,6 +40,7 @@ const pick = (s: SharedSettings): SharedSettings => ({
   autoCorrect: s.autoCorrect,
   mathAutoCorrect: s.mathAutoCorrect,
   equationInput: s.equationInput,
+  inkEquation: s.inkEquation,
   themeColors: s.themeColors,
   themeFonts: s.themeFonts,
   savedThemes: s.savedThemes,

@@ -86,6 +86,8 @@ export type SharedSettings = {
   mathAutoCorrect: MathAutoCorrectSettings
   /** Equation › Unicode or LaTeX: the format equations are typed in (`apps.cells.equationInput`). */
   equationInput: "unicode" | "latex"
+  /** Insert › Equation › Ink Equation: handwriting recognized on the device, by a model downloaded once (opt-in). */
+  inkEquation: boolean
   /** Custom theme colours, fonts and saved themes (`themes.colors`, `themes.fonts`, `themes.saved`), shared as Office's are. */
   themeColors: CustomThemeColors[]
   themeFonts: CustomThemeFonts[]
@@ -121,6 +123,7 @@ export const DEFAULT_SETTINGS: SharedSettings = {
   autoCorrect: DEFAULT_AUTOCORRECT,
   mathAutoCorrect: DEFAULT_MATH_AUTOCORRECT,
   equationInput: "unicode",
+  inkEquation: false,
   themeColors: [],
   themeFonts: [],
   savedThemes: [],
@@ -185,6 +188,7 @@ export function parseShared(source: string | null): SharedSettings {
     autoCorrect: parseAutoCorrect(proofing.autoCorrect),
     mathAutoCorrect: parseMathAutoCorrect(proofing.mathAutoCorrect),
     equationInput: cells.equationInput === "latex" ? "latex" : "unicode",
+    inkEquation: cells.inkEquation === true,
     themeColors: list(themes.colors, parseColors),
     themeFonts: list(themes.fonts, parseFonts),
     savedThemes: list(themes.saved, parseSavedTheme),
@@ -297,6 +301,7 @@ const PLACES: Record<keyof SharedSettings, string[]> = {
   autoCorrect: ["proofing", "autoCorrect"],
   mathAutoCorrect: ["proofing", "mathAutoCorrect"],
   equationInput: ["apps", "cells", "equationInput"],
+  inkEquation: ["apps", "cells", "inkEquation"],
   themeColors: ["themes", "colors"],
   themeFonts: ["themes", "fonts"],
   savedThemes: ["themes", "saved"],

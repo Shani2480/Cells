@@ -44,10 +44,29 @@ function ocrFiles(): Plugin {
   }
 }
 
+/**
+ * Ink Equation's runtime is downloaded when it's turned on and handed to ONNX Runtime from the app's storage
+ * (`app/src/ink/model-files.ts`), so the WebAssembly the library points at isn't copied into the build.
+ */
+function inkRuntimeLeftOut(): Plugin {
+  return {
+    name: "cells-ink-runtime-left-out",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.includes("onnxruntime-web")) return null
+      return code.replace(
+        /new URL\("ort-wasm-simd-threaded\.[a-z.]*wasm",\s*import\.meta\.url\)/g,
+        'new URL("about:blank")',
+      )
+    },
+  }
+}
+
 export default defineConfig(() => ({
   root: path.resolve(rootDir, "app"),
   publicDir: path.resolve(rootDir, "app/public"),
-  plugins: [react(), tailwindcss(), ocrFiles()],
+  plugins: [react(), tailwindcss(), ocrFiles(), inkRuntimeLeftOut()],
+  worker: { plugins: () => [inkRuntimeLeftOut()] },
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "app/src"),

@@ -2925,6 +2925,66 @@
   pointer-events: none;
 }
 
+/* Insert › Equation › Ink Equation: what's been read, the writing pad, the tools. */
+.ink-eq {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ink-eq-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: 6px;
+  border: 1px solid var(--dialog-border, #c8c8c8);
+  background: #fff;
+  color: #000;
+  overflow: auto;
+}
+
+.ink-eq-prompt {
+  color: #6b6b6b;
+  font-size: 13px;
+}
+
+.ink-eq-pad {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--dialog-border, #c8c8c8);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ink-eq-pad.is-erasing {
+  cursor: cell;
+}
+
+.ink-eq-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ink-eq-tools .dialog-btn[aria-pressed="true"] {
+  background: var(--ribbon-pressed, #c5d8f0);
+}
+
+.ink-eq-note {
+  margin-left: auto;
+  color: #6b6b6b;
+  font-size: 12px;
+}
+
+.ink-eq-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px 24px;
+}
+
 /* Charts are paper: they keep their own colours in dark mode, as Excel's do. */
 .chart-svg {
   display: block;

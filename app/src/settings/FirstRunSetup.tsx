@@ -28,7 +28,7 @@ const STEPS: Step[] = [
   {
     id: "ai",
     title: "AI (optional)",
-    text: "AI can write a formula from your words, explain one, or suggest a chart. It stays off unless you turn it on, and you choose which AI it uses.",
+    text: "Cells can read scanned pages and handwritten equations on this device, and AI can write a formula from your words, explain one, or suggest a chart. Each stays off unless you turn it on.",
   },
 ]
 

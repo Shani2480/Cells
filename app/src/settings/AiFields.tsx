@@ -1,3 +1,4 @@
+import { InkEquationOffer } from "@/ink/InkEquationDialog"
 import { useEffect, useId, useState } from "react"
 import type { AiKeyStatus } from "@cells/platform"
 import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS } from "@/ai/client"
@@ -53,6 +54,7 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
     return (
       <div className="ai-fields">
         {recognition}
+        <InkEquationOffer compact={compact} />
         <p className="dialog-note">The AI tools need the Cells desktop app; they aren't in the browser version.</p>
       </div>
     )
@@ -91,6 +93,7 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
   return (
     <div className="ai-fields">
       {recognition}
+      <InkEquationOffer compact={compact} />
       <label className="settings-check">
         <input type="checkbox" checked={value.aiEnabled} onChange={(e) => onChange({ aiEnabled: e.target.checked })} />
         Turn on the AI tools (Home › AI Tools)

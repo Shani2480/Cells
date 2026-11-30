@@ -76,3 +76,10 @@ Work for the **Inkspire** project, not this repo. Collected here so it can be pi
       Math AutoCorrect tab in `app/src/settings/AutoCorrectDialog.tsx`): Word's equations could use the person's
       list too. `@cells/core` now reads and writes LaTeX for an equation tree (`parseLatex`, `toLatex` in
       `math/latex.ts`), which Word's Equation › LaTeX can reuse.
+- [ ] I17. **Equations typed built up, and Ink Equation.** `@cells/core` `math/edit.ts` is the editing model for an
+      equation built up (caret inside its structures, typing that builds up, Backspace, the Equation tab's
+      structures round the selection); Word's equations could use it with their own drawing. Ink Equation
+      (`app/src/ink/`) reads handwriting on the device with Pix2Text's formula model through onnxruntime-web; Word's
+      Insert › Equation › Ink Equation could share the same download (pinned files and hashes in
+      `model-files.ts`) and the opt-in `apps.cells.inkEquation` (an `apps.inkspire.inkEquation` of its own, or a
+      shared key).

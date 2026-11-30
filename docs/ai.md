@@ -40,5 +40,13 @@ Code: `app/src/ai/prompts.ts` (requests and reading replies), `app/src/ai/AiDial
   computer; an OpenAI-compatible endpoint (LM Studio) over https, or http on this computer or the local network.
 - **Not yet:** Inkspire's built-in engine (it downloads and runs a llama.cpp server; `local_ai.rs`). Cells says so and
   points to Ollama or LM Studio for on-device AI. Sharing Inkspire's engine and model files is the next step.
+- **Ink Equation** (Insert › Equation › Ink Equation) reads handwriting on the device, in every build (the browser
+  one too): Pix2Text's formula recognizer (MFR 1.5, MIT, a TrOCR encoder/decoder exported to ONNX) run by
+  onnxruntime-web in a worker (`app/src/ink/`), WebGPU on a real graphics card, WebAssembly on the processor
+  otherwise (one thread unless the page is cross-origin isolated). Opt-in (`apps.cells.inkEquation`, the setup's AI
+  step, File › Options › AI): the runtime's WebAssembly (jsDelivr, pinned to the npm version in package.json) and the
+  model (Hugging Face, pinned to a commit) download once, 149 MB, each checked against its SHA-256 and kept in
+  IndexedDB (`cells-models`); the build leaves the runtime's WebAssembly out (vite.config.ts). The model reads a
+  384×384 picture of the ink and writes LaTeX, which `parseLatex` builds up. About 4 s on one processor thread.
 - The browser build has no AI (it can't keep keys or reach local models). `?ai=demo` in the dev build gives canned
   answers, for trying the dialogs.

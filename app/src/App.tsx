@@ -181,6 +181,7 @@ import { QueryEditorDialog } from "@/shell/QueryEditorDialog"
 import { DataModelDialog, RelationshipsDialog } from "@/shell/DataModelDialogs"
 import { SignatureSetupDialog } from "@/shell/SignatureSetupDialog"
 import { ObjectDialog } from "@/shell/ObjectDialog"
+import { InkEquationDialog } from "@/ink/InkEquationDialog"
 import { ArrangeWindowsDialog, CompareSideBySideDialog, UnhideWindowDialog } from "@/shell/WindowDialogs"
 import { WorkbookStatisticsDialog } from "@/shell/WorkbookStatisticsDialog"
 import { AltTextDialog } from "@/shell/AltTextDialog"
@@ -259,6 +260,7 @@ type DialogState =
         | "icons"
         | "smartArt"
         | "allowEditRanges"
+        | "inkEquation"
         | "cfManage"
         | "protectSheet"
         | "unprotectSheet"
@@ -1214,7 +1216,8 @@ function WorkbookWindow({
       kind === "spelling" ||
       kind === "icons" ||
       kind === "smartArt" ||
-      kind === "allowEditRanges"
+      kind === "allowEditRanges" ||
+      kind === "inkEquation"
     )
       setDialog({ kind })
     else if (kind === "zoomToSelection") zoomToSelection()
@@ -1896,6 +1899,7 @@ function WorkbookWindow({
             }}
           />
         ) : null}
+        {dialog?.kind === "inkEquation" ? <InkEquationDialog controller={controller} onClose={closeDialog} /> : null}
         {dialog?.kind === "allowEditRanges" ? (
           <AllowEditRangesDialog
             controller={controller}
