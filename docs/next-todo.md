@@ -249,7 +249,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - [x] 1 .xlsb opens rich text, conditional formats, validation, PivotTables, external links, connections
 - [x] 2 .ods: a conditional formats + validation ✅, b pictures + shapes ✅, c charts ✅, d DataPilot ✅
 - [x] 3 Themes: a Effects ✅, b data bar / colour scale colours ✅, c chart lumMod colours ✅, d CF Custom Format ✅
-- [ ] 4 Equations: a math font, Normal Text, size, alignment ✅; b Unicode/LaTeX ✅; c in-place editing; d Ink Equation
+- [ ] 4 Equations: a math font, Normal Text, size, alignment ✅; b Unicode/LaTeX ✅; c in-place editing ✅; d Ink Equation
 - [ ] 5 0.10.0 release notes and hints
 
 ## Later (from Phase 7)

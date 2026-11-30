@@ -4,6 +4,7 @@ import { AdjustHandles } from "./AdjustHandles"
 import { EditPoints } from "./EditPoints"
 import { FreeformDraw, isFreeformTool } from "./FreeformDraw"
 import { ShapeTextEditor } from "./ShapeTextEditor"
+import { EquationEditor } from "./EquationEditor"
 import { ChartPartMark, chartPartAt } from "./ChartPartMark"
 import { CropView } from "./CropView"
 import { renderChart } from "@cells/chart"
@@ -23,6 +24,11 @@ import {
   type SheetObject,
   type SheetShape,
   isEquation,
+  eachList,
+  equationText,
+  pathKey,
+  type MathList,
+  type ShapeText,
   type Theme,
 } from "@cells/core"
 import { Check, Rotate3d } from "lucide-react"
@@ -31,7 +37,8 @@ import { renderModel } from "@/drawing/model3d"
 import { useMathFontReady } from "@/drawing/math-font"
 import { mathAutoCorrectTyped } from "@/proofing/math-autocorrect"
 import { equationInput, equationSource } from "@/sheet/equation-input"
-import { canvasMeasure, inkPath, objectAt, objectDocument } from "@/drawing/render"
+import { canvasMeasure, inkPath, objectAt, objectDocument, textSize } from "@/drawing/render"
+import { setMathMarks } from "@/drawing/math"
 import { chartBox, type ChartBox } from "@/sheet/charts"
 import type { SheetController } from "@/sheet/controller"
 import { pngKey, preparePng, readyPng } from "./chart-png"
@@ -257,7 +264,10 @@ export function ObjectLayer({
         !slicerConnected(controller.wb.sheets, controller.wb.pivotCaches, o)
       )
         continue
-      const box = chartBox(sheet, o.anchor)
+      let box = chartBox(sheet, o.anchor)
+      // An equation being typed built up grows with it (from its top left), as Office's do.
+      const draft = equationDraft(controller, o)
+      if (draft) box = { x: box.x, y: box.y, ...textSize(draft, theme) }
       out.set(o.id, { svg: picture(controller, o, box, theme), box })
     }
     return out
@@ -632,7 +642,9 @@ export function ObjectLayer({
             </div>
             {single && isChart(o) && !dragging ? <ChartPartMark part={controller.charts.part} /> : null}
             {turn?.id === o.id ? <ModelPreview model={turn.model} frame={p.box} zoom={zoom} /> : null}
-            {typing && richEditing(o) ? (
+            {typing && isEquation(o) && objects.equationView === "professional" ? (
+              <EquationEditor key={objects.textSession} shape={o} controller={controller} onDone={onDone} />
+            ) : typing && richEditing(o) ? (
               <ShapeTextEditor
                 shape={o as SheetShape}
                 box={p.box}
@@ -1057,11 +1069,27 @@ function picture(controller: SheetController, o: SheetObject, box: ChartBox, the
     let shown: SheetObject = typing && typing.id === o.id && o.kind === "group" ? { ...o, items: typing.items } : o
     // A shape being typed in: its text is the editor's meanwhile.
     if (controller.objects.editing === o.id && richEditing(o)) shown = { ...(o as SheetShape), text: undefined }
+    // An equation typed built up: as it is so far, with the caret's places marked.
+    const draft = equationDraft(controller, o)
+    if (draft) {
+      const marks = new WeakMap<MathList, string>()
+      eachList(controller.objects.equationDraft!.edit.lines, (list, path) => marks.set(list, pathKey(path)))
+      setMathMarks(marks)
+      shown = { ...(o as SheetShape), text: draft }
+    }
     return objectDocument(shown as DrawingObject, box.w, box.h, theme, canvasMeasure)
   } catch {
     // An object the renderer can't draw shows as an empty frame rather than taking the sheet down.
     return ""
   }
+}
+
+/** The text of an equation being typed built up (null: it isn't). */
+function equationDraft(controller: SheetController, o: SheetObject): ShapeText | null {
+  const objects = controller.objects
+  const draft = objects.equationDraft
+  if (!draft || draft.id !== o.id || objects.editing !== o.id || !isEquation(o)) return null
+  return equationText(draft.edit.lines, o.text)
 }
 
 /** Shapes typed in with formatting (equations and turned text keep the plain editor). */

@@ -361,7 +361,7 @@ export function focusSheet() {
 }
 
 function shapeTextEditor(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".object-text-editor, .shape-text-content")
+  return document.querySelector<HTMLElement>(".object-text-editor, .shape-text-content, .equation-keys")
 }
 
 /** After a ribbon command: the keyboard back where typing was (a shape's text being typed, else the sheet). */

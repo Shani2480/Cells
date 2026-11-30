@@ -587,15 +587,18 @@ export function equationFromLinear(
   like?: ShapeText,
   parse: (line: string) => MathList = parseLinear,
 ): ShapeText {
-  const para = like?.paragraphs.find((p) => p.math)
-  const look = para?.runs[0] ?? { text: "" }
   const lines = value.split("\n").filter((l) => l.trim())
   if (!lines.length) lines.push("")
+  return equationText(lines.map(parse), like)
+}
+
+/** An equation's text holding these lines, in the look (size, colour, alignment) of `like`. */
+export function equationText(lines: MathList[], like?: ShapeText): ShapeText {
+  const para = like?.paragraphs.find((p) => p.math)
+  const look = para?.runs[0] ?? { text: "" }
   return {
     ...(like ? copyText(like) : {}),
-    paragraphs: [
-      { ...(para?.align ? { align: para.align } : {}), runs: [{ ...look, text: "" }], math: lines.map(parse) },
-    ],
+    paragraphs: [{ ...(para?.align ? { align: para.align } : {}), runs: [{ ...look, text: "" }], math: lines }],
   }
 }
 

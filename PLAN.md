@@ -939,8 +939,20 @@ included, on-device and opt-in.
   Inkspire, `proofing.mathAutoCorrect`), and "Use Math AutoCorrect rules outside of math regions" makes \names work
   in cells. Checked in Excel 365 (equations typed in LaTeX: cases, matrices, braces, boxes, binomials, limits).
   Limits: the slanted linear fraction (a∕b) prints as \frac in LaTeX; Recognized Functions isn't built;
-  ⬜ c. editing the built-up
-  equation in place, the caret inside the structure (Professional/Linear switch); ⬜ d. Ink Equation: handwriting
+  ✅ c. typing in the equation built up (Office's Professional view, now what a double-click or a new equation
+  opens): the caret sits inside fractions, scripts, roots, brackets, limits and matrix cells, drawn on the
+  equation itself; the arrow keys go into and out of each part (Up and Down between numerator and denominator,
+  Home and End to the edge of the part, then of the line), a click puts the caret where it lands and a drag or
+  Shift+arrows selects; text builds up as it's typed (a space, an operator or a closing bracket builds 𝑥^2, 𝑎/𝑏,
+  (𝑎+𝑏), and the caret goes to the next place to fill), in Unicode or LaTeX, with Math AutoCorrect; Backspace
+  selects a structure before taking it out (an empty one goes at once); Enter starts a new line; the Equation tab's
+  structures go in at the caret, the selection inside them (a fraction put round 𝑥 makes it the numerator), abc
+  Text makes the selection (or what's typed next) Normal Text; Ctrl+Z/Y, cut, copy and paste (as linear text or
+  LaTeX) while typing; the box grows as it's typed and the whole equation is one undo step. Equation › Convert ▾
+  Professional / Linear switches between it and the linear text. Checked in Excel 365 (an equation typed this way:
+  two lines, a fraction, Normal Text, a root, an empty denominator). Limits: a square root has no degree to type
+  in and ∑ without limits no limits (Linear adds them); a turned equation's caret isn't turned with it;
+  ⬜ d. Ink Equation: handwriting
   recognized on the device by a model downloaded on request (opt-in in the setup and Settings; NPU/GPU where there
   is one, CPU otherwise).
 - ⬜ 5. Version 0.10.0 with its release notes and hints for the new special features.

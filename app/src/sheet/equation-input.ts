@@ -23,6 +23,10 @@ export const equationInput = () => input
 
 const printer = (): ((l: MathList) => string) => (input === "latex" ? toLatex : toLinear)
 
+/** Reading and writing math in the input format. */
+export const inputParser = (): ((text: string) => MathList) => (input === "latex" ? parseLatex : parseLinear)
+export const inputPrinter = printer
+
 /** An equation's text as it's edited: a line per equation line, in the input format. */
 export function equationSource(text: ShapeText | undefined): string {
   const para = text?.paragraphs.find((p) => p.math)

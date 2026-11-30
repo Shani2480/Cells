@@ -24,6 +24,7 @@ describe("Equation › LaTeX", () => {
       { t: "nary", chr: "∑" },
     ])
     // The Radical gallery's √x goes in as \sqrt{x}, where the caret was.
+    c.objects.equationView = "linear"
     c.objects.lastCaret = { id: shape.id, fromEnd: 0 }
     c.objects.insertIntoEquation(shape.id, "√x")
     expect(equationSource(only(c).text)).toMatch(/\\sqrt\{x\}$/)
@@ -98,16 +99,38 @@ describe("Insert › Equation", () => {
     const c = new SheetController()
     const shape = c.objects.insertEquation("x+y")
     c.objects.select(shape.id)
-    // The editor closed with the caret before "+y" (two characters from the end, 𝑦 being one surrogate pair).
+    // The linear editor closed with the caret before "+y" (two characters from the end, 𝑦 being one surrogate pair).
+    c.objects.equationView = "linear"
     c.objects.lastCaret = { id: shape.id, fromEnd: 3 }
     c.objects.insertIntoEquation(shape.id, "^2")
     expect(plainText(only(c).text)).toBe("𝑥^2+𝑦")
     expect(c.objects.editing).toBe(shape.id)
+    expect(c.objects.equationView).toBe("linear")
     expect(c.objects.caret).toEqual({ id: shape.id, fromEnd: 3 })
     // With the editor open, the editor itself takes it at its caret.
     const typed: string[] = []
     c.objects.textInserter = (t) => typed.push(t)
     c.objects.insertIntoEquation(shape.id, "√□")
     expect(typed).toEqual(["√□"])
+  })
+
+  it("built up, the Equation tab opens the editor to put it in, and typing ends as one step with blanks kept", () => {
+    const c = new SheetController()
+    const shape = c.objects.insertEquation("x+y")
+    c.objects.select(shape.id)
+    c.objects.insertIntoEquation(shape.id, "□/□")
+    expect(c.objects.editing).toBe(shape.id)
+    expect(c.objects.equationView).toBe("professional")
+    expect(c.objects.pendingMath).toEqual({ id: shape.id, linear: "□/□" })
+    // What the editor ends with: a fraction with an empty denominator, shown as Office's place to type.
+    c.objects.setEquation(shape.id, [
+      [
+        { t: "r", text: "x+y" },
+        { t: "f", num: [{ t: "r", text: "1" }], den: [] },
+      ],
+    ])
+    expect(c.objects.editing).toBeNull()
+    expect(plainText(only(c).text)).toBe("𝑥+𝑦1/□")
+    expect(c.wb.undoLabel).toBe("Typing")
   })
 })

@@ -1,6 +1,6 @@
 import { embedSvg } from "./embed"
 import { signatureSvg } from "./signature"
-import { layoutEquation, type MathBox } from "./math"
+import { layoutEquation, mathMarked, type MathBox } from "./math"
 import {
   colorCss,
   effectLooks,
@@ -135,7 +135,8 @@ export function layoutText(text: ShapeText, width: number, theme: Theme, measure
     if (p.math) {
       const look = p.runs[0]
       const px = (look?.size ?? 11) * PT
-      if (p.math.every((l) => !l.length)) {
+      // (Being typed in, the prompt is the line's own, with the caret.)
+      if (p.math.every((l) => !l.length) && !p.math.some(mathMarked)) {
         // A new, empty equation: Office's prompt, in grey.
         const prompt: TextRun = {
           ...look,

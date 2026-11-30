@@ -58,17 +58,59 @@ function row(boxes: MathBox[], gaps: number[] = []): MathBox {
   return { w: x + (gaps[boxes.length] ?? 0), a, d, svg }
 }
 
-/** How an atom spaces: `fn` is a function or n-ary operator (a thin space before it, an operand after it). */
-type Atom = { box: MathBox; kind: "ord" | "bin" | "rel" | "punct" | "open" | "close" | "fn" }
+/**
+ * How an atom spaces: `fn` is a function or n-ary operator (a thin space before it, an operand after it). `stops`:
+ * where the caret can go in it (units into its list, and how far in), when the list is marked for editing.
+ */
+type Atom = {
+  box: MathBox
+  kind: "ord" | "bin" | "rel" | "punct" | "open" | "close" | "fn"
+  stops?: { i: number; x: number }[]
+}
+
+/**
+ * The equation being typed built up: each of its lists by its path, so the caret's places are drawn into it as
+ * empty marks (`data-p` the path, `data-i` the units before), which the editor finds to put its caret and to place
+ * a click. Kept by the lists themselves, so other equations draw as ever.
+ */
+let marks: WeakMap<MathList, string> = new WeakMap()
+export function setMathMarks(next: WeakMap<MathList, string>) {
+  marks = next
+}
+/** Whether a list is being typed in (marked for the caret). */
+export const mathMarked = (list: MathList) => marks.has(list)
+
+const stopMark = (key: string, i: number, x: number, a: number, d: number) =>
+  `<rect data-p="${key}" data-i="${i}" x="${n(x)}" y="${n(-a)}" width="0.01" height="${n(a + d)}" fill="none"/>`
 
 /** A list laid out with Office's spacing: medium around binary operators, thick around relations. */
 export function layoutList(list: MathList, ctx: Ctx): MathBox {
+  const key = marks.get(list)
   const atoms: Atom[] = []
+  let unit = 0
   for (const node of list) {
-    if (node.t === "r") atoms.push(...runAtoms(node, ctx))
-    else atoms.push({ box: layoutNode(node, ctx), kind: node.t === "nary" || node.t === "func" ? "fn" : "ord" })
+    if (node.t === "r") {
+      const run = runAtoms(node, ctx, key === undefined ? undefined : unit)
+      atoms.push(...run)
+      unit += [...node.text].length
+    } else {
+      const kind = node.t === "nary" || node.t === "func" ? "fn" : "ord"
+      atoms.push({ box: layoutNode(node, ctx), kind, stops: key === undefined ? undefined : [{ i: unit, x: 0 }] })
+      unit += 1
+    }
   }
-  if (!atoms.length) return EMPTY(ctx)
+  if (key !== undefined) {
+    // A place left to type shows as Office's dotted box; a new, empty line as its prompt.
+    if (list.length === 1 && list[0]!.t === "r" && list[0]!.text === "□") unit = 0
+    if (!atoms.length) {
+      const box = key.includes("/") ? placeholder(ctx) : prompt(ctx)
+      return { ...box, svg: box.svg + stopMark(key, 0, key.includes("/") ? box.w * 0.15 : 0, box.a, box.d) }
+    }
+    if (unit === 0) {
+      const box = atoms[0]!.box
+      return { ...box, svg: box.svg + stopMark(key, 0, box.w * 0.15, box.a, box.d) }
+    }
+  }
   const em = ctx.size
   const gaps: number[] = [0]
   const script = ctx.level > 0
@@ -88,41 +130,79 @@ export function layoutList(list: MathList, ctx: Ctx): MathBox {
       gaps.push(g)
     }
   }
-  return row(
+  const box = row(
     atoms.map((x) => x.box),
     gaps,
   )
+  if (key === undefined) return box
+  // The caret's places: before each unit, and at the end.
+  let x = 0
+  let svg = ""
+  atoms.forEach((atom, i) => {
+    x += gaps[i] ?? 0
+    for (const s of atom.stops ?? []) svg += stopMark(key, s.i, x + s.x, box.a, box.d)
+    x += atom.box.w
+  })
+  svg += stopMark(key, unit, box.w, box.a, box.d)
+  return { ...box, svg: box.svg + svg }
 }
 
-function runAtoms(node: Extract<MathNode, { t: "r" }>, ctx: Ctx): Atom[] {
-  if (node.sty === "p") return [{ box: glyph(node.text, ctx), kind: "ord" }]
+/** A run's atoms; with `from` (the units before it, when its list is being typed in), where each character starts. */
+function runAtoms(node: Extract<MathNode, { t: "r" }>, ctx: Ctx, from?: number): Atom[] {
+  const bold = ctx.bold || node.sty === "b" || node.sty === "bi"
+  const shownOf = (word: string) => (node.sty ? word : [...word].map(mathItalic).join(""))
+  const stopsIn = (word: string, first: number) => {
+    if (from === undefined) return undefined
+    const css = `${bold ? "700 " : ""}${n(ctx.size)}px ${MATH_FONT}`
+    const cs = [...word]
+    return cs.map((_, k) => ({ i: first + k, x: k ? ctx.measure(shownOf(cs.slice(0, k).join("")), css) : 0 }))
+  }
+  if (node.sty === "p") return [{ box: glyph(node.text, ctx), kind: "ord", stops: stopsIn(node.text, from ?? 0) }]
   const out: Atom[] = []
   let word = ""
+  let at = from ?? 0
+  let wordAt = at
   const flush = () => {
     if (!word) return
-    const shown = node.sty ? word : [...word].map(mathItalic).join("")
-    const box = glyph(shown, ctx, ctx.bold || node.sty === "b" || node.sty === "bi")
+    const box = glyph(shownOf(word), ctx, bold)
     // Spaces kept as text (after a comma) space nothing themselves: what follows them starts afresh.
-    out.push({ box, kind: word.trim() ? "ord" : "open" })
+    out.push({ box, kind: word.trim() ? "ord" : "open", stops: stopsIn(word, wordAt) })
     word = ""
   }
+  const one = (i: number) => (from === undefined ? undefined : [{ i, x: 0 }])
   for (const ch of node.text) {
     if (ch === "□") {
       // A place to type (Office's dotted box).
       flush()
-      out.push({ box: placeholder(ctx), kind: "ord" })
+      out.push({ box: placeholder(ctx), kind: "ord", stops: one(at) })
+      at++
       continue
     }
     const kind = BIN.has(ch) ? "bin" : REL.has(ch) ? "rel" : PUNCT.has(ch) ? "punct" : null
     if (!kind) {
+      if (!word) wordAt = at
       word += ch
+      at++
       continue
     }
     flush()
-    out.push({ box: glyph(ch === "-" ? "−" : ch, ctx), kind })
+    out.push({ box: glyph(ch === "-" ? "−" : ch, ctx), kind, stops: one(at) })
+    at++
   }
   flush()
   return out
+}
+
+/** A new, empty equation being typed: Office's prompt, in grey. */
+function prompt(ctx: Ctx): MathBox {
+  const text = "Type equation here."
+  const css = `${n(ctx.size)}px ${MATH_FONT}`
+  return {
+    w: ctx.measure(text, css),
+    a: ctx.size * 0.72,
+    d: ctx.size * 0.22,
+    svg: `<text y="0" style="font:${css}" fill="${ctx.color}" opacity="0.5">${esc(text)}</text>`,
+  }
 }
 
 function placeholder(ctx: Ctx): MathBox {

@@ -16,6 +16,11 @@ import {
   defaultShape,
   defaultTextBox,
   equationFromLinear,
+  equationText,
+  settleBlanks,
+  type MathCaret,
+  type MathEdit,
+  type MathList,
   isEquation,
   isChart,
   nextObjectId,
@@ -97,6 +102,19 @@ export class ObjectCommands {
    * selected text there, and the ribbon shows its look.
    */
   textEditor: { text(): ShapeText; range(): [number, number]; set(text: ShapeText): void } | null = null
+  /**
+   * How an equation is typed in (Equation › Convert): built up, the caret inside its structures (Professional, as
+   * Office opens it), or as its linear text (Linear).
+   */
+  equationView: "professional" | "linear" = "professional"
+  /** Counts the times typing starts (an editor opened again on the same shape starts afresh). */
+  textSession = 0
+  /** The built-up equation being typed: its lines and caret, drawn as they go but not yet a step to undo. */
+  equationDraft: { id: number; edit: MathEdit } | null = null
+  /** Structures and symbols for the built-up editor to put in as it opens (the Equation tab used with it closed). */
+  pendingMath: { id: number; linear: string } | null = null
+  /** Where the built-up editor's caret was when it closed. */
+  lastMathCaret: { id: number; caret: MathCaret } | null = null
   /** Where the caret was when a shape's editor closed (counted from the end of its text). */
   lastCaret: { id: number; fromEnd: number } | null = null
   /** Where the next editor of that shape puts the caret (absent: all its text selected). */
@@ -879,6 +897,7 @@ export class ObjectCommands {
     this.put(shape, "Insert Equation")
     if (!linear) {
       this.editing = id
+      this.equationView = "professional"
       this.c.changed()
     }
     return shape
@@ -1207,12 +1226,40 @@ export class ObjectCommands {
 
   // ── Text ──
 
-  startText(id: number) {
+  startText(id: number, view: "professional" | "linear" = "professional") {
     const o = this.find(id)
     if (!o || isChart(o) || o.kind !== "shape" || o.connector) return
     if (!this.selected.includes(id)) this.selected = [id]
     this.editing = id
+    this.equationView = view
+    this.textSession++
     this.c.changed()
+  }
+
+  /** The built-up equation as it's being typed (drawn so; null when its editor closes). */
+  setEquationDraft(id: number, edit: MathEdit | null) {
+    this.equationDraft = edit ? { id, edit } : null
+    this.c.changed()
+  }
+
+  /** The built-up equation typed: one undo step, its box fitted to it. */
+  setEquation(id: number, lines: MathList[]) {
+    this.editing = null
+    this.equationDraft = null
+    const o = this.find(id)
+    if (!isEquation(o)) return this.c.changed()
+    const settled = settleBlanks(lines.length ? lines : [[]])
+    const para = o.text?.paragraphs.find((p) => p.math)
+    if (JSON.stringify(para?.math ?? null) === JSON.stringify(settled)) return this.c.changed()
+    this.update(
+      "Typing",
+      (x) => {
+        const shape = x as SheetShape
+        shape.text = equationText(settled, shape.text)
+        this.fit(shape)
+      },
+      [id],
+    )
   }
 
   /** Format Shape (a Shape Format group's launcher, or Ctrl+1 with a shape selected): the pane, on that tab. */
@@ -1390,13 +1437,18 @@ export class ObjectCommands {
     if (this.editing === id && this.textInserter) return this.textInserter(inInputFormat(linear))
     const o = this.find(id)
     if (!isEquation(o)) return
+    if (this.equationView === "professional") {
+      // The built-up editor opens and puts it in where its caret was.
+      this.pendingMath = { id, linear }
+      return this.startText(id)
+    }
     const text = equationSource(o.text)
     const fromEnd = this.lastCaret?.id === id ? Math.min(this.lastCaret.fromEnd, text.length) : 0
     const pos = text.length - fromEnd
     this.setText(id, text.slice(0, pos) + inInputFormat(linear) + text.slice(pos))
     // Typing goes on just after what went in, as in Office.
     this.caret = { id, fromEnd }
-    this.startText(id)
+    this.startText(id, "linear")
   }
 
   // ── Delete ──

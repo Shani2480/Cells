@@ -141,6 +141,20 @@ const STRUCTURE_PICTURES: Record<string, string> = {
 
 const editingEquation = (env: RibbonEnv) => isEquation(env.c.objects.shape())
 
+/** How the selected equation shows: being typed built up or as linear text, or not being typed (null). */
+function view(env: RibbonEnv): "professional" | "linear" | null {
+  const o = env.c.objects.shape()
+  return o && env.c.objects.editing === o.id ? env.c.objects.equationView : null
+}
+
+/** Equation › Convert: the equation typed in the view asked for (what was typed so far kept). */
+function showAs(env: RibbonEnv, to: "professional" | "linear") {
+  const o = env.c.objects.shape()
+  if (!isEquation(o) || view(env) === to) return
+  if (view(env)) env.c.objects.finishText?.()
+  env.c.objects.startText(o.id, to)
+}
+
 /** Unicode or LaTeX: kept in the settings; an equation being typed shows its text again in the new format. */
 function inputFormat(format: EquationInput, label: string, description: string, icon: string): Command {
   return {
@@ -157,10 +171,11 @@ function inputFormat(format: EquationInput, label: string, description: string, 
       if (equationInput() === format) return
       const o = env.c.objects.shape()
       const typing = isEquation(o) && env.c.objects.editing === o.id
+      const view = env.c.objects.equationView
       if (typing) env.c.objects.finishText?.()
       setEquationInput(format)
       void updateSettings({ equationInput: format })
-      if (typing) env.c.objects.startText(o.id)
+      if (typing) env.c.objects.startText(o.id, view)
       env.c.changed()
     },
   }
@@ -172,7 +187,7 @@ export function equationCommands(): Command[] {
       id: "InsertBuildingBlocksEquationsGallery",
       label: "Equation",
       description:
-        "Add common mathematical equations, or build your own: type it in its linear form (x^2, a/b, √(x)) and it builds up.",
+        "Add common mathematical equations, or build your own: type it (x^2, a/b, √(x)) and it builds up as you go.",
       keytip: "E",
       icon: mathIcon("π", 16),
       largeIcon: mathIcon("π", 32),
@@ -185,7 +200,7 @@ export function equationCommands(): Command[] {
     {
       id: "EquationInsertNew",
       label: "Insert New Equation",
-      description: "A new equation to type in its linear form.",
+      description: "A new equation to type in: it builds up as you type (x^2, a/b, √x).",
       run: (env) => {
         env.c.objects.insertEquation()
         env.c.shell.showTab?.("TabEquationToolsDesign")
@@ -199,12 +214,8 @@ export function equationCommands(): Command[] {
       icon: mathIcon("a/b", 16),
       largeIcon: mathIcon("a/b", 32),
       enabled: editingEquation,
-      run: (env) => {
-        const o = env.c.objects.shape()
-        if (!o) return
-        if (env.c.objects.editing === o.id) env.c.objects.finishText?.()
-        else env.c.objects.startText(o.id)
-      },
+      // The other view: Linear from Professional (or from the equation not being typed), and back.
+      run: (env) => showAs(env, view(env) === "linear" ? "professional" : "linear"),
       menu: ["EquationProfessional", "EquationLinearFormat"],
     },
     inputFormat("unicode", "Unicode", "Type equations in Unicode math, Office's linear format: x^2, a/b, √(x).", "U"),
@@ -227,14 +238,11 @@ export function equationCommands(): Command[] {
     {
       id: "EquationProfessional",
       label: "Professional",
-      description: "Show the equation built up, as it prints.",
+      description: "Type in the equation built up, as it prints, the caret inside its fractions, scripts and roots.",
       icon: mathIcon("a/b", 16),
       enabled: editingEquation,
-      pressed: (env) => env.c.objects.editing === null,
-      run: (env) => {
-        const o = env.c.objects.shape()
-        if (o && env.c.objects.editing === o.id) env.c.objects.finishText?.()
-      },
+      pressed: (env) => view(env) !== "linear",
+      run: (env) => showAs(env, "professional"),
     },
     {
       id: "EquationLinearFormat",
@@ -246,11 +254,8 @@ export function equationCommands(): Command[] {
         </span>
       ),
       enabled: editingEquation,
-      pressed: (env) => env.c.objects.editing !== null,
-      run: (env) => {
-        const o = env.c.objects.shape()
-        if (o) env.c.objects.startText(o.id)
-      },
+      pressed: (env) => view(env) === "linear",
+      run: (env) => showAs(env, "linear"),
     },
     {
       id: "EquationSymbolsGallery",

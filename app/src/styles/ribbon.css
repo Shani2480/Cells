@@ -2885,6 +2885,46 @@
   outline: none;
 }
 
+/* An equation typed built up: the caret and selection on its drawing; keys go to a field no one sees. */
+.equation-editor {
+  position: absolute;
+  inset: 0;
+  cursor: text;
+  background: rgb(128 128 128 / 0.08);
+}
+
+.equation-caret {
+  position: absolute;
+  width: 1px;
+  background: #000;
+  pointer-events: none;
+  animation: equation-caret-blink 1.06s steps(1) infinite;
+}
+
+@keyframes equation-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.equation-selection {
+  position: absolute;
+  background: rgb(0 120 215 / 0.28);
+  pointer-events: none;
+}
+
+.equation-keys {
+  position: absolute;
+  width: 1px;
+  height: 1em;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* Charts are paper: they keep their own colours in dark mode, as Excel's do. */
 .chart-svg {
   display: block;
