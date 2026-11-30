@@ -41,10 +41,11 @@ export function ProofingFields({ value, onChange }: Props) {
       {autoCorrect ? (
         <AutoCorrectDialog
           value={value.autoCorrect}
+          math={value.mathAutoCorrect}
           onCancel={() => setAutoCorrect(false)}
-          onDone={(next) => {
+          onDone={(next, math) => {
             setAutoCorrect(false)
-            onChange({ autoCorrect: next })
+            onChange({ autoCorrect: next, mathAutoCorrect: math })
           }}
         />
       ) : null}

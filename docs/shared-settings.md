@@ -54,6 +54,9 @@ The browser build keeps the same text in `localStorage["inkspire.shared-settings
 - `proofing.autoCorrect`: AutoCorrect, as Office shares it between its apps: `twoInitialCaps`, `sentenceCaps`,
   `dayNames`, `capsLock`, `replaceText` (missing means on), `added` (`[replace, with]` pairs the person added or
   changed, over the built-in list) and `removed` (built-in entries the person deleted). Each list is written whole.
+- `proofing.mathAutoCorrect`: Math AutoCorrect, shared the same way: `outside` (Use Math AutoCorrect rules outside of
+  math regions; missing means off), `replaceText` (missing means on), `added` and `removed` as AutoCorrect's, with
+  the entries' names as typed (`\alpha`, `<=`).
 - `themes.colors`, `themes.fonts`, `themes.saved`: the person's own theme sets, which Office keeps for all its apps
   (Page Layout › Colors › Customize Colors, Fonts › Customize Fonts, Themes › Save Current Theme; Word's Design tab
   has the same). `colors`: `{ name, colors }` with the twelve slots `dk1`, `lt1`, `dk2`, `lt2`, `accent1`…`accent6`,
@@ -61,7 +64,7 @@ The browser build keeps the same text in `localStorage["inkspire.shared-settings
   `{ name, colors, fonts: { major, minor }, colorsName?, fontsName?, effects?: { name, scheme } }` (`scheme` is the
   DrawingML `<a:fmtScheme>`). Each list is written whole; an entry that doesn't read is left out.
 - `apps.<app>`: what only one app uses (its own first-run setup; Cells' `ai`: the AI tools are on; Cells' `ocr`: scanned PDFs are read with text recognition on the
-  device; Cells' `hints`:
+  device; Cells' `equationInput`: `latex` when equations are typed in LaTeX, missing means Unicode; Cells' `hints`:
   feature hints are shown, missing means on; `hintsDismissed`: the ids of the hints already dismissed, replaced as a
   whole, so Show hints again can empty it). An app never
   changes another app's entry.

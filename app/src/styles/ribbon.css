@@ -3353,6 +3353,12 @@
   letter-spacing: -0.02em;
 }
 
+/* Unicode, LaTeX and abc Text: the formats' names, upright. */
+.math-icon.is-format {
+  font-style: normal;
+  font-size: 8px;
+}
+
 /* Insert › 3D Models: the handle in a model's middle turns it; the live picture while it turns. */
 .model3d-turn {
   position: absolute;

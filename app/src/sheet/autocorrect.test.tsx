@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { DEFAULT_AUTOCORRECT, setAutoCorrect, type AutoCorrectSettings } from "@/proofing/autocorrect"
+import {
+  DEFAULT_MATH_AUTOCORRECT,
+  mathAutoCorrectAt,
+  mathAutoCorrectEntries,
+  setMathAutoCorrect,
+  type MathAutoCorrectSettings,
+} from "@/proofing/math-autocorrect"
 import { AutoCorrectDialog } from "@/settings/AutoCorrectDialog"
 import { SheetController } from "./controller"
 
@@ -39,7 +46,14 @@ describe("AutoCorrect while typing in a cell", () => {
 describe("the AutoCorrect dialog", () => {
   it("adds, replaces and deletes entries, and turns options off", () => {
     let result: AutoCorrectSettings | null = null
-    render(<AutoCorrectDialog value={DEFAULT_AUTOCORRECT} onCancel={() => undefined} onDone={(s) => (result = s)} />)
+    render(
+      <AutoCorrectDialog
+        value={DEFAULT_AUTOCORRECT}
+        math={DEFAULT_MATH_AUTOCORRECT}
+        onCancel={() => undefined}
+        onDone={(s) => (result = s)}
+      />,
+    )
     fireEvent.change(screen.getByLabelText("Replace:"), { target: { value: "ytd" } })
     fireEvent.change(screen.getByLabelText("With:"), { target: { value: "year to date" } })
     fireEvent.click(screen.getByRole("button", { name: "Add" }))
@@ -50,5 +64,62 @@ describe("the AutoCorrect dialog", () => {
     fireEvent.click(screen.getByLabelText("Capitalize names of days"))
     fireEvent.click(screen.getByRole("button", { name: "OK" }))
     expect(result).toMatchObject({ added: [["ytd", "year to date"]], removed: ["teh"], dayNames: false })
+  })
+
+  it("has a Math AutoCorrect tab: its rules, and whether they work outside equations", () => {
+    let math: MathAutoCorrectSettings | null = null
+    render(
+      <AutoCorrectDialog
+        value={DEFAULT_AUTOCORRECT}
+        math={DEFAULT_MATH_AUTOCORRECT}
+        onCancel={() => undefined}
+        onDone={(_, m) => (math = m)}
+      />,
+    )
+    fireEvent.click(screen.getByRole("tab", { name: "Math AutoCorrect" }))
+    expect(screen.getByRole("option", { name: "\\alpha, α" })).toBeInTheDocument()
+    expect(screen.getByRole("option", { name: "<=, ≤" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("option", { name: "\\alpha, α" }))
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }))
+    fireEvent.change(screen.getByLabelText("Replace:"), { target: { value: "\\R" } })
+    fireEvent.change(screen.getByLabelText("With:"), { target: { value: "ℝ" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add" }))
+    fireEvent.click(screen.getByLabelText("Use Math AutoCorrect rules outside of math regions"))
+    fireEvent.click(screen.getByRole("button", { name: "OK" }))
+    expect(math).toEqual({ outside: true, replaceText: true, added: [["\\R", "ℝ"]], removed: ["\\alpha"] })
+  })
+})
+
+describe("Math AutoCorrect", () => {
+  afterEach(() => setMathAutoCorrect(DEFAULT_MATH_AUTOCORRECT))
+  const entries = mathAutoCorrectEntries(DEFAULT_MATH_AUTOCORRECT)
+  const typed = (text: string) => mathAutoCorrectAt(text, text.length, entries)
+
+  it("turns a \\name into its symbol when what follows can't continue it, using up a space that ends it", () => {
+    expect(typed("2\\pi ")).toEqual({ text: "2π", caret: 2 })
+    expect(typed("\\alpha^")).toEqual({ text: "α^", caret: 2 })
+    expect(typed("\\sum_")).toEqual({ text: "∑_", caret: 2 })
+    expect(typed("\\alph")).toBeNull()
+    expect(typed("\\nosuch ")).toBeNull()
+    // In the middle of the text: what comes after stays.
+    expect(mathAutoCorrectAt("\\beta +x", 6, entries)).toEqual({ text: "β+x", caret: 1 })
+  })
+
+  it("turns <=, -> and the like into their symbols at a space", () => {
+    expect(typed("a<= ")).toEqual({ text: "a≤", caret: 2 })
+    expect(typed("x-> ")).toEqual({ text: "x→", caret: 2 })
+    // <<= ends with <=, the longest entry it ends with.
+    expect(typed("a<<= ")).toEqual({ text: "a<≤", caret: 3 })
+    expect(typed("a<b ")).toBeNull()
+  })
+
+  it("works in cells only when its rules are on outside math regions, keeping the space", () => {
+    const c = new SheetController()
+    type(c, "\\alpha ")
+    expect(c.edit!.text).toBe("\\alpha ")
+    c.cancelEdit()
+    setMathAutoCorrect({ ...DEFAULT_MATH_AUTOCORRECT, outside: true })
+    type(c, "angle \\theta rad")
+    expect(c.edit!.text).toBe("angle θ rad")
   })
 })

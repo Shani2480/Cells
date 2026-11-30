@@ -54,6 +54,7 @@ import { textSize } from "@/drawing/render"
 import { aspectCrop, fillCrop, fitCrop, flipCrop, fullBox, isNoCrop, NO_CROP, type Crop } from "@/drawing/crop"
 import { anchorOf, chartBox, type ChartBox } from "./charts"
 import type { SheetController } from "./controller"
+import { equationFromSource, equationSource, inInputFormat } from "./equation-input"
 
 /** Excel's size for a shape put in with a click: one inch (96 pixels) square. */
 export const SHAPE_SIZE = 96
@@ -88,6 +89,8 @@ export class ObjectCommands {
   editing: number | null = null
   /** The open text editor's way to type at its caret, and to close (set while one is open). */
   textInserter: ((text: string) => void) | null = null
+  /** Puts the plain editor's selection between `open` and `close` (Equation › abc Text); the caret goes inside. */
+  textWrapper: ((open: string, close: string) => void) | null = null
   finishText: (() => void) | null = null
   /**
    * The open editor's text and selection (set while one is open): Home's font and alignment commands format the
@@ -1365,14 +1368,14 @@ export class ObjectCommands {
     this.editing = null
     const o = this.find(id)
     if (!o || isChart(o) || o.kind !== "shape") return this.c.changed()
-    if (plainText(o.text) === value) return this.c.changed()
+    if ((isEquation(o) ? equationSource(o.text) : plainText((o as SheetShape).text)) === value) return this.c.changed()
     if (isEquation(o)) {
-      // An equation typed in its linear form builds up, and its box fits it (Office's equations grow as you type).
+      // An equation typed in its linear form (or LaTeX) builds up, and its box fits it (Office's equations grow).
       this.update(
         "Typing",
         (x) => {
           const shape = x as SheetShape
-          shape.text = equationFromLinear(value, shape.text)
+          shape.text = equationFromSource(value, shape.text)
           this.fit(shape)
         },
         [id],
@@ -1384,13 +1387,13 @@ export class ObjectCommands {
 
   /** The Equation tab's symbols and structures: typed at the caret of the equation's editor, which stays open. */
   insertIntoEquation(id: number, linear: string) {
-    if (this.editing === id && this.textInserter) return this.textInserter(linear)
+    if (this.editing === id && this.textInserter) return this.textInserter(inInputFormat(linear))
     const o = this.find(id)
     if (!isEquation(o)) return
-    const text = plainText(o.text)
+    const text = equationSource(o.text)
     const fromEnd = this.lastCaret?.id === id ? Math.min(this.lastCaret.fromEnd, text.length) : 0
     const pos = text.length - fromEnd
-    this.setText(id, text.slice(0, pos) + linear + text.slice(pos))
+    this.setText(id, text.slice(0, pos) + inInputFormat(linear) + text.slice(pos))
     // Typing goes on just after what went in, as in Office.
     this.caret = { id, fromEnd }
     this.startText(id)

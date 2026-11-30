@@ -2,6 +2,8 @@ import { BUILTIN_EQUATIONS, isEquation, MATH_STRUCTURES, MATH_SYMBOLS, parseLine
 import { layoutEquation } from "@/drawing/math"
 import { useMathFontReady } from "@/drawing/math-font"
 import { canvasMeasure } from "@/drawing/render"
+import { updateSettings } from "@/settings/settings"
+import { equationInput, setEquationInput, type EquationInput } from "@/sheet/equation-input"
 import type { Command, MenuEntry, RibbonEnv } from "./registry"
 
 /**
@@ -139,6 +141,31 @@ const STRUCTURE_PICTURES: Record<string, string> = {
 
 const editingEquation = (env: RibbonEnv) => isEquation(env.c.objects.shape())
 
+/** Unicode or LaTeX: kept in the settings; an equation being typed shows its text again in the new format. */
+function inputFormat(format: EquationInput, label: string, description: string, icon: string): Command {
+  return {
+    id: format === "latex" ? "EquationLaTeX" : "EquationUnicode",
+    label,
+    description,
+    icon: (
+      <span className="math-icon is-16 is-linear is-format" aria-hidden>
+        {icon}
+      </span>
+    ),
+    pressed: () => equationInput() === format,
+    run: (env) => {
+      if (equationInput() === format) return
+      const o = env.c.objects.shape()
+      const typing = isEquation(o) && env.c.objects.editing === o.id
+      if (typing) env.c.objects.finishText?.()
+      setEquationInput(format)
+      void updateSettings({ equationInput: format })
+      if (typing) env.c.objects.startText(o.id)
+      env.c.changed()
+    },
+  }
+}
+
 export function equationCommands(): Command[] {
   return [
     {
@@ -162,6 +189,39 @@ export function equationCommands(): Command[] {
       run: (env) => {
         env.c.objects.insertEquation()
         env.c.shell.showTab?.("TabEquationToolsDesign")
+      },
+    },
+    {
+      id: "EquationConvert",
+      label: "Convert",
+      description: "Show the equation built up (Professional) or as text to edit (Linear).",
+      keytip: "C",
+      icon: mathIcon("a/b", 16),
+      largeIcon: mathIcon("a/b", 32),
+      enabled: editingEquation,
+      run: (env) => {
+        const o = env.c.objects.shape()
+        if (!o) return
+        if (env.c.objects.editing === o.id) env.c.objects.finishText?.()
+        else env.c.objects.startText(o.id)
+      },
+      menu: ["EquationProfessional", "EquationLinearFormat"],
+    },
+    inputFormat("unicode", "Unicode", "Type equations in Unicode math, Office's linear format: x^2, a/b, √(x).", "U"),
+    inputFormat("latex", "LaTeX", "Type equations in LaTeX: x^{2}, \\frac{a}{b}, \\sqrt{x}.", "TeX"),
+    {
+      id: "EquationNormalText",
+      label: "abc Text",
+      description: "Type ordinary text in the equation, not math (upright, as typed).",
+      icon: (
+        <span className="math-icon is-16 is-linear is-format" aria-hidden>
+          abc
+        </span>
+      ),
+      enabled: (env) => editingEquation(env) && env.c.objects.editing !== null,
+      run: (env) => {
+        if (equationInput() === "latex") env.c.objects.textWrapper?.("\\text{", "}")
+        else env.c.objects.textWrapper?.('"', '"')
       },
     },
     {

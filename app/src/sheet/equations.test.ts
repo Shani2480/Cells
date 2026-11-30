@@ -1,9 +1,37 @@
 import { isEquation, OFFICE_THEME, plainText, type SheetShape } from "@cells/core"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import { objectSvg } from "@/drawing/render"
 import { SheetController } from "./controller"
+import { equationSource, setEquationInput } from "./equation-input"
 
 const only = (c: SheetController) => c.sheet.objects[0] as SheetShape
+
+describe("Equation › LaTeX", () => {
+  afterEach(() => setEquationInput("unicode"))
+
+  it("shows an equation's text in LaTeX, builds up what's typed in it, and puts structures in as LaTeX", () => {
+    const c = new SheetController()
+    const shape = c.objects.insertEquation("x=(−b±√(b^2−4ac))/2a")
+    setEquationInput("latex")
+    expect(equationSource(only(c).text)).toBe("x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}")
+    c.objects.setText(shape.id, "E=mc^{2}+\\sum_{i=1}^{n} i")
+    expect(only(c).text!.paragraphs[0]!.math![0]).toMatchObject([
+      { t: "r", text: "E" },
+      { t: "r", text: "=" },
+      { t: "r", text: "m" },
+      { t: "sSup", e: [{ t: "r", text: "c" }] },
+      { t: "r", text: "+" },
+      { t: "nary", chr: "∑" },
+    ])
+    // The Radical gallery's √x goes in as \sqrt{x}, where the caret was.
+    c.objects.lastCaret = { id: shape.id, fromEnd: 0 }
+    c.objects.insertIntoEquation(shape.id, "√x")
+    expect(equationSource(only(c).text)).toMatch(/\\sqrt\{x\}$/)
+    // Back in Unicode the same equation reads in the linear format.
+    setEquationInput("unicode")
+    expect(equationSource(only(c).text)).toContain("√𝑥")
+  })
+})
 
 describe("Insert › Equation", () => {
   it("takes Home's size, bold, colour and alignment for all of it, keeps its math font, and fits the new size", () => {

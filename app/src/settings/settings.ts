@@ -38,6 +38,8 @@ const pick = (s: SharedSettings): SharedSettings => ({
   ignoreNumbers: s.ignoreNumbers,
   ignoreAddresses: s.ignoreAddresses,
   autoCorrect: s.autoCorrect,
+  mathAutoCorrect: s.mathAutoCorrect,
+  equationInput: s.equationInput,
   themeColors: s.themeColors,
   themeFonts: s.themeFonts,
   savedThemes: s.savedThemes,

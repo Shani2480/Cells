@@ -6,6 +6,8 @@ import { setPictureReader } from "./sheet/picture-data"
 import { setAutoFlashFill } from "./sheet/data"
 import { loadInstalled } from "./proofing/dictionaries"
 import { setAutoCorrect } from "./proofing/autocorrect"
+import { setMathAutoCorrect } from "./proofing/math-autocorrect"
+import { setEquationInput } from "./sheet/equation-input"
 import { fileName, setFileReader, setRecognitionSwitch, setRecognizer, setWebPort } from "./sheet/get-data"
 import { updateSettings, useSettings } from "./settings/settings"
 import React from "react"
@@ -40,6 +42,12 @@ const recognition = (on: boolean) => {
 }
 setAutoCorrect(useSettings.getState().autoCorrect)
 useSettings.subscribe((s, before) => s.autoCorrect !== before.autoCorrect && setAutoCorrect(s.autoCorrect))
+setMathAutoCorrect(useSettings.getState().mathAutoCorrect)
+useSettings.subscribe(
+  (s, before) => s.mathAutoCorrect !== before.mathAutoCorrect && setMathAutoCorrect(s.mathAutoCorrect),
+)
+setEquationInput(useSettings.getState().equationInput)
+useSettings.subscribe((s, before) => s.equationInput !== before.equationInput && setEquationInput(s.equationInput))
 setAutoFlashFill(useSettings.getState().autoFlashFill)
 useSettings.subscribe((s, before) => s.autoFlashFill !== before.autoFlashFill && setAutoFlashFill(s.autoFlashFill))
 recognition(useSettings.getState().ocrEnabled)

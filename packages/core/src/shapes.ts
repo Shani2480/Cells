@@ -581,8 +581,12 @@ export function plainText(text: ShapeText | undefined): string {
     .join("\n")
 }
 
-/** An equation's text from its linear form: a line per equation line, in the equation's look. */
-export function equationFromLinear(value: string, like?: ShapeText): ShapeText {
+/** An equation's text from its linear form (or LaTeX, with its parser): a line per equation line, in its look. */
+export function equationFromLinear(
+  value: string,
+  like?: ShapeText,
+  parse: (line: string) => MathList = parseLinear,
+): ShapeText {
   const para = like?.paragraphs.find((p) => p.math)
   const look = para?.runs[0] ?? { text: "" }
   const lines = value.split("\n").filter((l) => l.trim())
@@ -590,7 +594,7 @@ export function equationFromLinear(value: string, like?: ShapeText): ShapeText {
   return {
     ...(like ? copyText(like) : {}),
     paragraphs: [
-      { ...(para?.align ? { align: para.align } : {}), runs: [{ ...look, text: "" }], math: lines.map(parseLinear) },
+      { ...(para?.align ? { align: para.align } : {}), runs: [{ ...look, text: "" }], math: lines.map(parse) },
     ],
   }
 }

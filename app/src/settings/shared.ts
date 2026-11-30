@@ -8,6 +8,7 @@
 import type { Theme, ThemeSlot } from "@cells/core"
 import type { SystemFacts } from "@cells/platform"
 import { DEFAULT_AUTOCORRECT, type AutoCorrectSettings } from "@/proofing/autocorrect"
+import { DEFAULT_MATH_AUTOCORRECT, type MathAutoCorrectSettings } from "@/proofing/math-autocorrect"
 
 export type ThemeChoice = "system" | "light" | "dark"
 
@@ -81,6 +82,10 @@ export type SharedSettings = {
   ignoreAddresses: boolean
   /** AutoCorrect's options and the person's changes to its list (`proofing.autoCorrect`), shared as Office's are. */
   autoCorrect: AutoCorrectSettings
+  /** Math AutoCorrect's options and the person's changes to its list (`proofing.mathAutoCorrect`), shared as Office's are. */
+  mathAutoCorrect: MathAutoCorrectSettings
+  /** Equation › Unicode or LaTeX: the format equations are typed in (`apps.cells.equationInput`). */
+  equationInput: "unicode" | "latex"
   /** Custom theme colours, fonts and saved themes (`themes.colors`, `themes.fonts`, `themes.saved`), shared as Office's are. */
   themeColors: CustomThemeColors[]
   themeFonts: CustomThemeFonts[]
@@ -114,6 +119,8 @@ export const DEFAULT_SETTINGS: SharedSettings = {
   ignoreNumbers: true,
   ignoreAddresses: true,
   autoCorrect: DEFAULT_AUTOCORRECT,
+  mathAutoCorrect: DEFAULT_MATH_AUTOCORRECT,
+  equationInput: "unicode",
   themeColors: [],
   themeFonts: [],
   savedThemes: [],
@@ -176,6 +183,8 @@ export function parseShared(source: string | null): SharedSettings {
     ignoreNumbers: proofing.ignoreNumbers !== false,
     ignoreAddresses: proofing.ignoreAddresses !== false,
     autoCorrect: parseAutoCorrect(proofing.autoCorrect),
+    mathAutoCorrect: parseMathAutoCorrect(proofing.mathAutoCorrect),
+    equationInput: cells.equationInput === "latex" ? "latex" : "unicode",
     themeColors: list(themes.colors, parseColors),
     themeFonts: list(themes.fonts, parseFonts),
     savedThemes: list(themes.saved, parseSavedTheme),
@@ -251,6 +260,13 @@ function parseAutoCorrect(value: unknown): AutoCorrectSettings {
   }
 }
 
+/** Math AutoCorrect's settings in the file: outside math regions off unless it says true; the list as AutoCorrect's. */
+function parseMathAutoCorrect(value: unknown): MathAutoCorrectSettings {
+  const v = isObject(value) ? value : {}
+  const list = parseAutoCorrect(v)
+  return { outside: v.outside === true, replaceText: v.replaceText !== false, added: list.added, removed: list.removed }
+}
+
 /** Whether the file holds anything a person set (Inkspire's setup, or Cells' own), to say so in the setup. */
 export function hasSharedValues(source: string | null): boolean {
   const s = parseShared(source)
@@ -279,6 +295,8 @@ const PLACES: Record<keyof SharedSettings, string[]> = {
   ignoreNumbers: ["proofing", "ignoreNumbers"],
   ignoreAddresses: ["proofing", "ignoreAddresses"],
   autoCorrect: ["proofing", "autoCorrect"],
+  mathAutoCorrect: ["proofing", "mathAutoCorrect"],
+  equationInput: ["apps", "cells", "equationInput"],
   themeColors: ["themes", "colors"],
   themeFonts: ["themes", "fonts"],
   savedThemes: ["themes", "saved"],

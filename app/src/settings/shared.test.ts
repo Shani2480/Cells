@@ -1,4 +1,5 @@
 import { DEFAULT_AUTOCORRECT } from "@/proofing/autocorrect"
+import { DEFAULT_MATH_AUTOCORRECT } from "@/proofing/math-autocorrect"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, detectSettings, hasSharedValues, mergeShared, nameFromAccount, parseShared } from "./shared"
 
@@ -34,6 +35,8 @@ describe("the settings file shared with Inkspire", () => {
       ignoreNumbers: true,
       ignoreAddresses: true,
       autoCorrect: DEFAULT_AUTOCORRECT,
+      mathAutoCorrect: DEFAULT_MATH_AUTOCORRECT,
+      equationInput: "unicode",
       themeColors: [],
       themeFonts: [],
       savedThemes: [],

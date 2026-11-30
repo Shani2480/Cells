@@ -546,7 +546,10 @@ export const EQUATION: Tab = {
     {
       id: "GroupEquationConversions",
       label: "Conversions",
-      columns: [smalls(S("EquationProfessional"), S("EquationLinearFormat"))],
+      columns: [
+        L("EquationConvert", "Convert"),
+        smalls(S("EquationUnicode"), S("EquationLaTeX"), S("EquationNormalText")),
+      ],
     },
     { id: "GroupEquationSymbols", label: "Symbols", columns: [L("EquationSymbolsGallery", "Symbols")] },
     {

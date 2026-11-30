@@ -29,6 +29,8 @@ import { Check, Rotate3d } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { renderModel } from "@/drawing/model3d"
 import { useMathFontReady } from "@/drawing/math-font"
+import { mathAutoCorrectTyped } from "@/proofing/math-autocorrect"
+import { equationInput, equationSource } from "@/sheet/equation-input"
 import { canvasMeasure, inkPath, objectAt, objectDocument } from "@/drawing/render"
 import { chartBox, type ChartBox } from "@/sheet/charts"
 import type { SheetController } from "@/sheet/controller"
@@ -641,9 +643,12 @@ export function ObjectLayer({
               />
             ) : typing ? (
               <TextEditor
+                // Opened afresh when Equation › Unicode / LaTeX changes the format it's typed in.
+                key={equationInput()}
                 id={o.id}
                 objects={objects}
-                value={plainText(o.text)}
+                value={isEquation(o) ? equationSource(o.text) : plainText((o as SheetShape).text)}
+                correct={isEquation(o) && equationInput() === "unicode" ? mathAutoCorrectTyped : undefined}
                 onDone={(value) => {
                   objects.setText(o.id, value)
                   onDone()
@@ -958,11 +963,14 @@ function TextEditor({
   objects,
   value,
   onDone,
+  correct,
 }: {
   id: number
   objects: SheetController["objects"]
   value: string
   onDone: (value: string) => void
+  /** What typing does as it goes (an equation's Math AutoCorrect): the text and caret after, or null. */
+  correct?: (text: string, caret: number) => { text: string; caret: number } | null
 }) {
   const [text, setText] = useState(value)
   const done = useRef(false)
@@ -985,6 +993,16 @@ function TextEditor({
       el.setRangeText(insert, el.selectionStart, el.selectionEnd, "end")
       setText(el.value)
     }
+    objects.textWrapper = (open, close) => {
+      const el = area.current
+      if (!el) return
+      el.focus()
+      const [from, to] = [el.selectionStart, el.selectionEnd]
+      el.setRangeText(open + el.value.slice(from, to) + close, from, to, "end")
+      // An empty selection leaves the caret between the two, to type the text.
+      if (from === to) el.setSelectionRange(from + open.length, from + open.length)
+      setText(el.value)
+    }
     objects.finishText = () => latest.current(area.current?.value ?? "")
     // All the text selected, or the caret back where it was after the Equation tab put something in.
     const el = area.current
@@ -999,6 +1017,7 @@ function TextEditor({
     }
     return () => {
       objects.textInserter = null
+      objects.textWrapper = null
       objects.finishText = null
     }
   }, [objects, id])
@@ -1009,7 +1028,15 @@ function TextEditor({
       aria-label="Shape text"
       value={text}
       onPointerDown={(e) => e.stopPropagation()}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => {
+        const el = e.target
+        const fixed = correct && el.selectionStart === el.selectionEnd ? correct(el.value, el.selectionStart) : null
+        if (!fixed) return setText(el.value)
+        // Set on the field at once, so the caret lands after the replacement.
+        el.value = fixed.text
+        el.setSelectionRange(fixed.caret, fixed.caret)
+        setText(fixed.text)
+      }}
       onBlur={() => finish(text)}
       onKeyDown={(e) => {
         e.stopPropagation()

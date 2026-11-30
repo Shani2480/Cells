@@ -71,3 +71,8 @@ Work for the **Inkspire** project, not this repo. Collected here so it can be pi
       could read the person's added and deleted entries from there.
       Custom theme sets are shared too (`themes.colors`, `themes.fonts`, `themes.saved`; see shared-settings.md):
       Word's Design › Colors / Fonts › Customize and Save Current Theme could list and add to them.
+- [ ] I16. **Math AutoCorrect and LaTeX equations.** Cells shares Math AutoCorrect in `proofing.mathAutoCorrect`
+      (docs/shared-settings.md; engine and Office's list in `app/src/proofing/math-autocorrect.ts`, the dialog's
+      Math AutoCorrect tab in `app/src/settings/AutoCorrectDialog.tsx`): Word's equations could use the person's
+      list too. `@cells/core` now reads and writes LaTeX for an equation tree (`parseLatex`, `toLatex` in
+      `math/latex.ts`), which Word's Equation › LaTeX can reuse.

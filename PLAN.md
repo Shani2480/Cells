@@ -930,7 +930,16 @@ included, on-device and opt-in.
   that followed a digit in one run (4𝑎𝑐 showed as 4𝑐): letters are now written in runs of their own, as Excel's.
   Checked in Excel 365 (size, bold, colour, alignment, Normal Text). Limits: italic and underline on an equation are
   kept in the file but not drawn; bold is drawn by the browser (the bundled font has no bold);
-  ⬜ b. Unicode and LaTeX input (Convert › Unicode / LaTeX, Office's AutoCorrect math); ⬜ c. editing the built-up
+  ✅ b. Unicode and LaTeX input: Equation › Conversions as Excel 365's (Convert ▾ Professional / Linear; Unicode,
+  LaTeX; abc Text, which puts quotes or \text{} round the selection); in LaTeX the equation's text is shown and typed
+  as LaTeX (\frac, \sqrt[n], scripts, \sum/\int with limits, \left…\right, matrices and cases, \text, accents,
+  \overline, \underbrace, \boxed, \binom, Office's symbol names) and the galleries put structures in as LaTeX;
+  the choice is kept in the settings. Math AutoCorrect as Office's: its whole list (\alpha, \sum, <=, -> …) turns
+  into symbols as you type in Unicode, a Math AutoCorrect tab in AutoCorrect Options edits the list (shared with
+  Inkspire, `proofing.mathAutoCorrect`), and "Use Math AutoCorrect rules outside of math regions" makes \names work
+  in cells. Checked in Excel 365 (equations typed in LaTeX: cases, matrices, braces, boxes, binomials, limits).
+  Limits: the slanted linear fraction (a∕b) prints as \frac in LaTeX; Recognized Functions isn't built;
+  ⬜ c. editing the built-up
   equation in place, the caret inside the structure (Professional/Linear switch); ⬜ d. Ink Equation: handwriting
   recognized on the device by a model downloaded on request (opt-in in the setup and Settings; NPU/GPU where there
   is one, CPU otherwise).

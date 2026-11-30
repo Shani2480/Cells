@@ -1,3 +1,4 @@
+import { mathAutoCorrectOutside } from "./math-autocorrect"
 import { matchCase } from "./words"
 
 /**
@@ -274,6 +275,9 @@ export function setAutoCorrect(settings: AutoCorrectSettings | null) {
  * before it (or, for punctuation that completes an entry such as "(c)", the token with it). Null: nothing to do.
  */
 export function autoCorrectTyped(text: string, caret: number): { text: string; caret: number } | null {
+  // \alpha → α in a cell, when Math AutoCorrect works outside equations.
+  const math = mathAutoCorrectOutside(text, caret)
+  if (math) return math
   if (!active || caret < 1 || !isWordEnd(text[caret - 1])) return null
   const { settings, entries } = active
   const word = autoCorrectAt(text, caret - 1, settings, entries)
