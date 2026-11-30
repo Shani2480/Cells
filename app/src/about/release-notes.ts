@@ -6,6 +6,21 @@ export type ReleaseNote = { version: string; date: string; notes: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.10.0",
+    date: "2026-11-30",
+    notes: [
+      "Ink Equation: write an equation by hand, with a pen, a finger or the mouse, and Cells reads it as you write and puts it in as a typed equation (Insert › Equation › Ink Equation). It's read on this device and nothing you write is sent anywhere. It's off until you turn it on, in the window itself or in File › Options › AI; it then downloads what it needs once (149 MB) and works offline after that, and you can remove it again.",
+      "Typing equations is now as in Excel: the cursor goes inside fractions, powers, roots, brackets and matrices, and what you type builds up as you go (x^2 followed by a space becomes x²). The arrow keys, a click or a drag move around and select inside the equation, and the Equation tab's structures go in where the cursor is, around what's selected.",
+      "Equations can be typed in LaTeX (\\frac{a}{b}, \\sqrt{x} and the rest) as well as in Excel's own linear form, chosen on the Equation tab. Office's Math AutoCorrect turns \\alpha, <= and -> into symbols as you type, and you can edit its list in AutoCorrect Options. abc Text keeps words in an equation as plain text.",
+      "Equations look the same everywhere: Cells brings its own math font for computers without Cambria Math, and Home's font size, bold, colour and alignment work on a selected equation.",
+      ".xlsb workbooks open with much more of what's in them: text formatted word by word, conditional formatting, data validation, PivotTables, filters, links to other workbooks and data connections.",
+      ".ods files (LibreOffice and Excel) now open and save conditional formatting, data validation, pictures, shapes, charts and PivotTables, so they come through in LibreOffice and Excel as you made them.",
+      "Themes reach further: Page Layout › Effects now changes styled shapes' fills and outlines as in Excel, data bars and colour scales follow the theme's colours (with Excel's negative bars, axis and borders kept), and chart colours made lighter or darker show as Excel shows them.",
+      "Conditional formatting: Custom Format… lets you choose a rule's own number format, font, border and fill.",
+      "On a phone, Find and Replace sits at the top of the screen so the cell it finds stays in sight above the keyboard.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "2026-11-26",
     notes: [

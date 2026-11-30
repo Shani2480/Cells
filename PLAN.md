@@ -833,9 +833,11 @@ tablet, a real AI model, and Inkspire's side of the shared features.
 Decided: the spelling dictionaries download from jsDelivr (pinned versions, SHA-256 checked) (6); several workbooks
 on Android: a switcher built into the app (8).
 
-### Phase 10 — .ods/.xlsb round two, themes and equations (0.10.0) 🔄
+### Phase 10 — .ods/.xlsb round two, themes and equations (0.10.0) ✅
 
 Chosen 2026-11-28. In this order, one commit per part; each part checked in Excel 365 (and LibreOffice for .ods).
+Released as 0.10.0 on 2026-11-30 with every part. Not yet tried by a person: Ink Equation with a real pen on the
+tablet and the phone, and the phone's Find and Replace with a real keyboard.
 Decided 2026-11-28: .xlsb stays open-only (saves as .xlsx, as .xls do); .ods gets everything below; Ink Equation is
 included, on-device and opt-in.
 
@@ -966,7 +968,8 @@ included, on-device and opt-in.
   now a panel over the top of the window; the sheet fits between it and the keyboard and the found cell is scrolled
   into view there. The phone's Find button no longer hands the keyboard back to the sheet (typing went into a cell).
   Limit: with a long Find All list the panel's half of the screen scrolls.
-- ⬜ 5. Version 0.10.0 with its release notes and hints for the new special features.
+- ✅ 5. Version 0.10.0 with its release notes and hints for the new special features (Ink Equation, equations in
+  LaTeX; both in Help).
 
 ## 4. Verifying against Excel (all phases)
 

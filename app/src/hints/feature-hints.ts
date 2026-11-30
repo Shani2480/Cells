@@ -171,6 +171,18 @@ export const FEATURE_HINTS: FeatureHint[] = [
     text: "Start or open another workbook and the ones you had stay open. Tap the workbook's name up here to switch between them or to close one.",
     target: "Switch workbooks",
   },
+  {
+    id: "ink-equation",
+    title: "New: Ink Equation",
+    text: "Write an equation by hand, with a pen, a finger or the mouse, and Cells turns it into a typed equation as you write. It's read on this device, nothing you write is sent anywhere; the first time, Cells asks to download what it needs (149 MB).",
+    target: "Ink Equation",
+  },
+  {
+    id: "equation-latex",
+    title: "New: Equations in LaTeX",
+    text: "Type equations in LaTeX, such as \\frac{a}{b} or \\sqrt{x}, and they build up as you type. Choose LaTeX or Unicode here; Convert switches an equation between its built-up and its linear form.",
+    target: "LaTeX",
+  },
 ]
 
 /** The first hint not yet dismissed whose control is on screen, or none. */

@@ -100,6 +100,15 @@ const EXTRA: Record<string, { command?: string; where?: string; keywords: string
     where: "PivotTable Design › PivotTable Styles › New PivotTable Style (in a PivotTable)",
     keywords: "pivottable style new custom own modify duplicate delete default format element stripe",
   },
+  "ink-equation": {
+    where: "Insert › Equation ▾ › Ink Equation, or Equation › Tools (select an equation first)",
+    keywords:
+      "ink equation handwriting handwritten write pen stylus draw math formula recognize recognition fraction root offline on device",
+  },
+  "equation-latex": {
+    where: "Equation › Conversions (select an equation first)",
+    keywords: "equation latex tex unicode linear professional convert math formula frac sqrt type built up autocorrect",
+  },
   "workbook-switcher": {
     where: "the workbook's name at the top of the window (Android and the browser), or View › Switch Windows",
     keywords: "several workbooks open switch windows switcher close new open tabs multiple files",
