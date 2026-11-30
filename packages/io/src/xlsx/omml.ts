@@ -1,4 +1,13 @@
-import { mathItalic, NARY, plainLetter, type MathList, type MathNode, type TextRun, toLinear } from "@cells/core"
+import {
+  mathBold,
+  mathItalic,
+  NARY,
+  plainLetter,
+  type MathList,
+  type MathNode,
+  type TextRun,
+  toLinear,
+} from "@cells/core"
 import { escapeXml } from "@cells/ooxml"
 import { at, kid, kids, raw, type XDoc, type XNode } from "./dom"
 
@@ -67,7 +76,9 @@ function readNode(doc: XDoc, n: XNode): MathNode | null {
         .map(plainLetter)
         .join("")
       const rPr = n.children.find((c) => c.local === "rPr" && c.uri === NS_M)
-      const sty = on(rPr, "nor") ? "p" : prop(rPr, "sty")
+      // Normal Text (m:nor): ordinary text, not math.
+      if (on(rPr, "nor")) return { t: "r", text, sty: "p", nor: true }
+      const sty = prop(rPr, "sty")
       const run: MathNode = { t: "r", text }
       if (sty === "p" || sty === "b" || sty === "bi") run.sty = sty
       // An upright run with no letters (Word marks digits and operators so) is just text.
@@ -150,6 +161,9 @@ function collectText(n: XNode): string {
 
 // ── Writing ──────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A text split into runs of math letters (𝑥, 𝛼, ℎ), of math bold digits (𝟐) and of anything else. */
+const MATH_LETTERS = /[\u{1D400}-\u{1D7CB}\u210E]+|[\u{1D7CE}-\u{1D7FF}]+|[^\u{1D400}-\u{1D7FF}\u210E]+/gu
+
 /** Writes OMML with the given DrawingML run properties (`<a:rPr …>`, with `i="1"` for math italic). */
 export function mathParaXml(lines: MathList[], look: TextRun | undefined, runPr: (r: TextRun) => string): string {
   const base: TextRun = { text: "", ...look, font: "Cambria Math" }
@@ -162,15 +176,23 @@ export function mathParaXml(lines: MathList[], look: TextRun | undefined, runPr:
   const wrap = (tag: string, l: MathList) => `<m:${tag}>${list(l)}</m:${tag}>`
 
   function run(text: string, sty?: string): string {
-    const shown = sty ? text : [...text.replace(/-/g, "−")].map(mathItalic).join("")
+    // A bold equation's letters and digits are math bold characters, as Excel writes them (it draws a:rPr's b="1"
+    // only on Normal Text and names).
+    const shown = sty ? text : [...text.replace(/-/g, "−")].map(look?.bold ? mathBold : mathItalic).join("")
     const mPr = sty ? `<m:rPr>${v("sty", sty)}</m:rPr>` : ""
-    return `<m:r>${mPr}${sty === "p" ? upright : italic}<m:t>${escapeXml(shown)}</m:t></m:r>`
+    const pr = `${mPr}${sty === "p" ? upright : italic}`
+    // Math letters in runs of their own, apart from digits and operators, as Excel writes them: Excel drops a math
+    // letter that follows a digit in one run (4𝑎𝑐 shows as 4𝑐).
+    const parts = shown.match(MATH_LETTERS) ?? [shown]
+    return parts.map((t) => `<m:r>${pr}<m:t>${escapeXml(t)}</m:t></m:r>`).join("")
   }
 
   function node(n: MathNode): string {
     switch (n.t) {
       case "r":
-        return run(n.text, n.sty)
+        return n.nor
+          ? `<m:r><m:rPr><m:nor/></m:rPr>${upright}<m:t>${escapeXml(n.text)}</m:t></m:r>`
+          : run(n.text, n.sty)
       case "raw":
         return n.xml
       case "f":

@@ -6,6 +6,30 @@ import { SheetController } from "./controller"
 const only = (c: SheetController) => c.sheet.objects[0] as SheetShape
 
 describe("Insert › Equation", () => {
+  it("takes Home's size, bold, colour and alignment for all of it, keeps its math font, and fits the new size", () => {
+    const c = new SheetController()
+    const shape = c.objects.insertEquation("x^2+1")
+    c.objects.select(shape.id)
+    expect(c.objects.formatsText()).toBe(true)
+    expect(c.objects.textAlign()).toBe("ctr")
+    const before = c.objects.box(only(c))
+    c.objects.formatShapeText({ size: 22, font: "Arial" }, "Font Size")
+    c.objects.formatShapeText({ bold: true, color: { rgb: "C00000" } }, "Bold")
+    c.objects.alignShapeText("l")
+    const para = only(c).text!.paragraphs[0]!
+    expect(para.runs).toEqual([{ text: "", size: 22, bold: true, color: { rgb: "C00000" } }])
+    expect(para.align).toBe("l")
+    expect(para.math).toBeTruthy()
+    expect(c.objects.textLook()).toMatchObject({ size: 22, bold: true, font: "Cambria Math" })
+    const after = c.objects.box(only(c))
+    expect(after.w).toBeGreaterThan(before.w)
+    expect(after.h).toBeGreaterThan(before.h)
+    // Bold draws every part in bold (the weight before the size in its CSS font).
+    expect(objectSvg(only(c), after.w, after.h, OFFICE_THEME)).toMatch(/font:700 [\d.]+px 'Cambria Math'/)
+    c.wb.undo()
+    expect(only(c).text!.paragraphs[0]!.align).toBeUndefined()
+  })
+
   it("puts a built-in equation in a text box that fits it, as one undo step", () => {
     const c = new SheetController()
     const shape = c.objects.insertEquation("x=(−b±√(b^2−4ac))/2a")

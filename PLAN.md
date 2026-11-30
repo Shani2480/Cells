@@ -921,7 +921,15 @@ included, on-device and opt-in.
   (Number, Font without name or size, Border with the outline's sides in thin lines, Fill; Clear), and the rule
   gets that format (theme colours kept as links); the quick dialog then shows Custom Format and previews it.
   Limits: Manage Rules has no Edit Rule yet, and New Rule's "Format all cells based on their values" isn't built.
-- ⬜ 4. Equations: ⬜ a. a bundled math font (STIX Two Math), Normal Text, the equation's font size and alignment;
+- 🔄 4. Equations: ✅ a. a bundled math font: STIX Two Math (SIL Open Font License, app/public/fonts) draws
+  equations where Cambria Math isn't installed, loaded at start and equations redrawn once it's in; Normal Text
+  (`"…"` in the linear form, Office's m:nor: upright text that isn't parsed), read and written; Home's size, bold,
+  italic, underline, colour and alignment act on a selected equation (its font stays the math font; its box fits
+  the new size), and a bold equation is written as Excel writes one (math bold letters and digits). Fixed on the way:
+  bold equation parts never drew bold (the weight sat after the size in the CSS font), and Excel dropped a letter
+  that followed a digit in one run (4𝑎𝑐 showed as 4𝑐): letters are now written in runs of their own, as Excel's.
+  Checked in Excel 365 (size, bold, colour, alignment, Normal Text). Limits: italic and underline on an equation are
+  kept in the file but not drawn; bold is drawn by the browser (the bundled font has no bold);
   ⬜ b. Unicode and LaTeX input (Convert › Unicode / LaTeX, Office's AutoCorrect math); ⬜ c. editing the built-up
   equation in place, the caret inside the structure (Professional/Linear switch); ⬜ d. Ink Equation: handwriting
   recognized on the device by a model downloaded on request (opt-in in the setup and Settings; NPU/GPU where there

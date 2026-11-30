@@ -28,6 +28,7 @@ import {
 import { Check, Rotate3d } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { renderModel } from "@/drawing/model3d"
+import { useMathFontReady } from "@/drawing/math-font"
 import { canvasMeasure, inkPath, objectAt, objectDocument } from "@/drawing/render"
 import { chartBox, type ChartBox } from "@/sheet/charts"
 import type { SheetController } from "@/sheet/controller"
@@ -240,7 +241,9 @@ export function ObjectLayer({
     return true
   }
 
-  // Each object's picture, drawn again when the workbook changes (a chart's data may have).
+  // Each object's picture, drawn again when the workbook changes (a chart's data may have), and once the math font
+  // is in (equations are measured with it).
+  const mathFont = useMathFontReady()
   const pictures = useMemo(() => {
     const out = new Map<number, { svg: string; box: ChartBox }>()
     for (const o of sheet.objects) {
@@ -256,7 +259,7 @@ export function ObjectLayer({
       out.set(o.id, { svg: picture(controller, o, box, theme), box })
     }
     return out
-  }, [sheet, version, controller, theme])
+  }, [sheet, version, controller, theme, mathFont])
 
   // The selected chart's PNG, ready for Copy (which can't wait for one to be drawn).
   const selectedChart = controller.charts.selected

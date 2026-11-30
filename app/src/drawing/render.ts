@@ -146,7 +146,7 @@ export function layoutText(text: ShapeText, width: number, theme: Theme, measure
         lines.push({ runs: [{ run: prompt, text: prompt.text, w }], w, h: px * 1.2, align: "ctr" })
         continue
       }
-      for (const box of layoutEquation(p.math, px, "currentColor", measure))
+      for (const box of layoutEquation(p.math, px, "currentColor", measure, !!look?.bold))
         lines.push({
           runs: [],
           w: box.w,

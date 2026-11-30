@@ -5,6 +5,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Equations' math font where Cambria Math isn't installed (STIX Two Math, SIL Open Font License: fonts/STIX-OFL.txt). */
+@font-face {
+  font-family: "STIX Two Math";
+  src:
+    local("STIX Two Math"),
+    local("STIXTwoMath-Regular"),
+    url("/fonts/STIXTwoMath-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
 /*
  * Tokens follow Inkspire's (src/index.css there, commit b9802e8): the same names and roles, with Excel's green as
  * the theme colour instead of Word's blue. Components use tokens, never hex values.

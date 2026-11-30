@@ -1,5 +1,6 @@
 import { BUILTIN_EQUATIONS, isEquation, MATH_STRUCTURES, MATH_SYMBOLS, parseLinear } from "@cells/core"
 import { layoutEquation } from "@/drawing/math"
+import { useMathFontReady } from "@/drawing/math-font"
 import { canvasMeasure } from "@/drawing/render"
 import type { Command, MenuEntry, RibbonEnv } from "./registry"
 
@@ -10,6 +11,8 @@ import type { Command, MenuEntry, RibbonEnv } from "./registry"
 
 /** An equation drawn for a menu or a ribbon picture (`size`: its text in pixels). */
 export function MathPicture({ linear, size, label }: { linear: string; size: number; label?: string }) {
+  // Drawn again once the math font is in.
+  useMathFontReady()
   const [box] = layoutEquation([parseLinear(linear)], size, "currentColor", canvasMeasure)
   if (!box) return null
   const pad = 1

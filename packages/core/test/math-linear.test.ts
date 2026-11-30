@@ -75,4 +75,26 @@ describe("Equations in Office's linear format", () => {
     expect(toLinear(tree("2 sin⁡〖1/2 (α+β)〗"))).toBe("2 sin⁡〖1/2 (𝛼+𝛽)〗")
     expect(mathText(tree("a/b"))).toBe("a/b")
   })
+
+  it("keeps quoted text as Normal Text, upright and unparsed, as Office's linear format does", () => {
+    expect(tree('a^2+b^2=c^2 "for a right triangle"')).toEqual([
+      { t: "sSup", e: [{ t: "r", text: "a" }], sup: [{ t: "r", text: "2" }] },
+      { t: "r", text: "+" },
+      { t: "sSup", e: [{ t: "r", text: "b" }], sup: [{ t: "r", text: "2" }] },
+      { t: "r", text: "=" },
+      { t: "sSup", e: [{ t: "r", text: "c" }], sup: [{ t: "r", text: "2" }] },
+      { t: "r", text: "for a right triangle", sty: "p", nor: true },
+    ])
+    // Operators and slashes inside the quotes stay text; an open quote runs to the end.
+    expect(tree('x "if x/2>1"')).toEqual([
+      { t: "r", text: "x" },
+      { t: "r", text: "if x/2>1", sty: "p", nor: true },
+    ])
+    expect(tree('y "and so on')).toEqual([
+      { t: "r", text: "y" },
+      { t: "r", text: "and so on", sty: "p", nor: true },
+    ])
+    expect(toLinear(tree('a=1 "when ready"'))).toBe('𝑎=1 "when ready"')
+    expect(tree(toLinear(tree('a=1 "when ready"')))).toEqual(tree('a=1 "when ready"'))
+  })
 })

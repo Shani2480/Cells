@@ -7,7 +7,13 @@ export type MathList = MathNode[]
 
 export type MathNode =
   /** Text: variables, numbers, operators. `sty` "p" is upright (function names, Normal Text); letters are italic. */
-  | { t: "r"; text: string; sty?: "p" | "b" | "i" | "bi" }
+  | {
+      t: "r"
+      text: string
+      sty?: "p" | "b" | "i" | "bi"
+      /** Normal Text: ordinary upright text, not math (`"…"` in the linear format, OMML's m:nor). */
+      nor?: true
+    }
   | { t: "f"; num: MathList; den: MathList; type?: "bar" | "skw" | "lin" | "noBar" }
   | { t: "sSup"; e: MathList; sup: MathList }
   | { t: "sSub"; e: MathList; sub: MathList }

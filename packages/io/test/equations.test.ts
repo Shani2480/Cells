@@ -101,6 +101,45 @@ describe("Insert › Equation in xlsx", () => {
     expect(normal(para.math![0]!)).toEqual(normal(parseLinear("e^(iπ)+1=0")))
   })
 
+  it("writes math letters in runs apart from digits, as Excel does, and Normal Text as m:nor", async () => {
+    const wb = new Workbook()
+    const box = defaultTextBox()
+    box.text = { paragraphs: [{ runs: [{ text: "" }], math: [parseLinear('y=4ac+2a "for all a"')] }] }
+    wb.sheets[0]!.objects.push({
+      kind: "shape",
+      id: 3,
+      name: "TextBox 3",
+      geometry: "rect",
+      textBox: true,
+      anchor: { from: { col: 1, row: 1, x: 0, y: 0 }, to: { col: 3, row: 3, x: 0, y: 0 } },
+      ...box,
+    })
+    const bytes = await saveXlsx(wb)
+    const xml = await drawing(bytes)
+    // Excel drops a math letter that follows a digit in the same run (4𝑎𝑐 shows as 4𝑐).
+    const texts = [...xml.matchAll(/<m:t>([^<]*)<\/m:t>/g)].map((m) => m[1])
+    expect(texts).toEqual(["𝑦", "=", "4", "𝑎𝑐", "+", "2", "𝑎", "for all a"])
+    expect(xml).toMatch(/<m:r><m:rPr><m:nor\/><\/m:rPr><a:rPr lang="en-US">[^]*?<m:t>for all a<\/m:t>/)
+
+    const back = await openXlsx(bytes, "new.xlsx")
+    const line = (back.workbook.sheets[0]!.objects[0] as SheetShape).text!.paragraphs[0]!.math![0]!
+    expect(line[line.length - 1]).toEqual({ t: "r", text: "for all a", sty: "p", nor: true })
+  })
+
+  it("reads Excel's bold equation (math bold letters and digits) as bold, and writes it back so", async () => {
+    const read = await openXlsx(fixture("excel/equation-bold.xlsx"), "bold.xlsx")
+    const shape = read.workbook.sheets[0]!.objects[0] as SheetShape
+    const para = shape.text!.paragraphs[0]!
+    expect(para.runs[0]?.bold).toBe(true)
+    expect(normal(para.math![0]!)).toEqual(normal(parseLinear("x=(−b±√(b^2−4ac))/2a")))
+
+    delete shape.source
+    const xml = await drawing(await saveXlsx(read.workbook))
+    const texts = [...xml.matchAll(/<m:t>([^<]*)<\/m:t>/g)].map((m) => m[1])
+    expect(texts).toEqual(["𝒙", "=", "−", "𝒃", "±", "𝒃", "𝟐", "−", "𝟒", "𝒂𝒄", "𝟐", "𝒂"])
+    expect(xml).toMatch(/<m:r><a:rPr lang="en-US" b="1" i="1">/)
+  })
+
   it("keeps text written beside an equation in the same paragraph, as the equation's normal text", async () => {
     const bytes = fixture("excel/equation.xlsx")
     const entries = await readZip(bytes)

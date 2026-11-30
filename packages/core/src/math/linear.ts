@@ -179,13 +179,32 @@ export function mathItalic(ch: string): string {
   return ch
 }
 
-/** A math italic letter back to its plain letter (the tree keeps plain letters). */
+const BOLD_ITALIC_A = 0x1d468
+const BOLD_ITALIC_a = 0x1d482
+const BOLD_ITALIC_alpha = 0x1d736
+const BOLD_0 = 0x1d7ce
+
+/** A character as Office writes it in a bold equation: letters in math bold italic (𝒙, 𝜶), digits in math bold (𝟐). */
+export function mathBold(ch: string): string {
+  const c = ch.codePointAt(0)!
+  if (c >= 0x41 && c <= 0x5a) return String.fromCodePoint(BOLD_ITALIC_A + c - 0x41)
+  if (c >= 0x61 && c <= 0x7a) return String.fromCodePoint(BOLD_ITALIC_a + c - 0x61)
+  if (c >= 0x3b1 && c <= 0x3c9) return String.fromCodePoint(BOLD_ITALIC_alpha + c - 0x3b1)
+  if (c >= 0x30 && c <= 0x39) return String.fromCodePoint(BOLD_0 + c - 0x30)
+  return ch
+}
+
+/** A math italic or bold letter or digit back to its plain one (the tree keeps plain letters). */
 export function plainLetter(ch: string): string {
   const c = ch.codePointAt(0)!
   if (ch === "ℎ") return "h"
   if (c >= ITALIC_A && c < ITALIC_A + 26) return String.fromCharCode(0x41 + c - ITALIC_A)
   if (c >= ITALIC_a && c < ITALIC_a + 26) return String.fromCharCode(0x61 + c - ITALIC_a)
   if (c >= ITALIC_alpha && c < ITALIC_alpha + 25) return String.fromCharCode(0x3b1 + c - ITALIC_alpha)
+  if (c >= BOLD_ITALIC_A && c < BOLD_ITALIC_A + 26) return String.fromCharCode(0x41 + c - BOLD_ITALIC_A)
+  if (c >= BOLD_ITALIC_a && c < BOLD_ITALIC_a + 26) return String.fromCharCode(0x61 + c - BOLD_ITALIC_a)
+  if (c >= BOLD_ITALIC_alpha && c < BOLD_ITALIC_alpha + 25) return String.fromCharCode(0x3b1 + c - BOLD_ITALIC_alpha)
+  if (c >= BOLD_0 && c < BOLD_0 + 10) return String.fromCharCode(0x30 + c - BOLD_0)
   return ch
 }
 
@@ -403,6 +422,14 @@ class Parser {
       }
       return [{ t: "d", beg: ch === "├" ? "" : ch, end: end === "┤" ? "" : end, ...(sep ? { sep } : {}), items }]
     }
+    if (ch === '"') {
+      // Normal Text, as in Office's linear format: what's between the quotes stays text (an open quote runs on).
+      this.i++
+      let text = ""
+      while (this.peek() !== undefined && this.peek() !== '"') text += this.next()
+      if (this.peek() === '"') this.i++
+      return [{ t: "r", text, sty: "p", nor: true }]
+    }
     if (isLetter(ch)) {
       // A function name before ⁡ (or a known name followed by a bracket) stays one upright word.
       let j = this.i
@@ -454,7 +481,7 @@ class Parser {
 }
 
 function startsOperand(ch: string, after: string | undefined): boolean {
-  if (isLetter(ch) || isDigit(ch) || ORDINARY.has(ch)) return true
+  if (isLetter(ch) || isDigit(ch) || ORDINARY.has(ch) || ch === '"') return true
   if (ch === "." && after !== undefined && isDigit(after)) return true
   if (ch === GROUP_OPEN || ch === "√" || ch === "∛" || ch === "∜" || ch === "■" || ch === "█") return true
   if ((ch === "□" || ch === "▭") && after === "(") return true
@@ -511,7 +538,7 @@ function simple(list: MathList): boolean {
   if (!list.length) return false
   return list.every((n) =>
     n.t === "r"
-      ? !n.sty && [...n.text].every((c) => !isOperator(c))
+      ? n.nor || (!n.sty && [...n.text].every((c) => !isOperator(c)))
       : n.t === "sSup" || n.t === "sSub" || n.t === "sSubSup" || n.t === "d" || n.t === "rad" || n.t === "acc",
   )
 }
@@ -531,8 +558,9 @@ export function toLinear(list: MathList): string {
   list.forEach((n, i) => {
     const prev = list[i - 1]
     // A space ends a fraction or script before what follows (1/2 (𝛼+𝛽), 𝑎_𝑛 cos⁡𝑥), and sets off a function name.
-    if (prev && startsWithOperand(n) && (ENDS_AT_SPACE.has(prev.t) || (n.t === "func" && !isOperatorNode(prev))))
-      out += " "
+    // Normal Text after an operand is set off too ("for all a").
+    const setOff = (n.t === "func" || (n.t === "r" && n.nor)) && !isOperatorNode(prev ?? n)
+    if (prev && startsWithOperand(n) && (ENDS_AT_SPACE.has(prev.t) || setOff)) out += " "
     out += nodeLinear(n)
   })
   return out
@@ -545,6 +573,7 @@ const startsWithOperand = (n: MathNode) => !(n.t === "r" && !n.sty && isOperator
 function nodeLinear(n: MathNode): string {
   switch (n.t) {
     case "r":
+      if (n.nor) return `"${n.text}"`
       return n.sty === "p" ? n.text : [...n.text].map(mathItalic).join("")
     case "raw":
       return n.text

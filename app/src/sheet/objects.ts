@@ -4,8 +4,10 @@ import {
   alignText,
   formatText,
   lookAt,
+  lookOf,
   textLength,
   type ShapeText,
+  type TextRun,
   type TextLook,
   type TextLookPatch,
   type TextParagraph,
@@ -1234,21 +1236,32 @@ export class ObjectCommands {
     )
   }
 
+  /** The selected equations: Home's size, bold, italic, underline, colour and alignment act on all of each. */
+  equations(): SheetShape[] {
+    return this.drawings().filter(isEquation)
+  }
+
   /** Whether Home's font commands act on shapes rather than cells now. */
   formatsText(): boolean {
-    return !this.c.edit && (this.textEditor !== null || this.textTargets().length > 0)
+    return !this.c.edit && (this.textEditor !== null || this.textTargets().length > 0 || this.equations().length > 0)
   }
 
   /** The look the ribbon shows: the selected text's in the editor, or the first selected shape's start. */
   textLook(): TextLook {
     if (this.textEditor) return lookAt(this.textEditor.text(), ...this.textEditor.range())
     const shape = this.textTargets()[0]
-    return shape?.text ? lookAt(shape.text, 0, Math.max(1, textLength(shape.text))) : {}
+    if (shape?.text) return lookAt(shape.text, 0, Math.max(1, textLength(shape.text)))
+    // An equation's look is its first run's, in its math font.
+    const eq = this.equations()[0]?.text?.paragraphs.find((p) => p.math)
+    return eq ? { ...lookOf(eq.runs[0]), font: "Cambria Math" } : {}
   }
 
   textAlign(): TextParagraph["align"] {
     if (this.textEditor) return alignAt(this.textEditor.text(), this.textEditor.range()[0])
-    return this.textTargets()[0]?.text?.paragraphs[0]?.align
+    const shape = this.textTargets()[0] ?? this.equations()[0]
+    const para = shape?.text?.paragraphs[0]
+    // An equation is centred unless set otherwise (Office's equations are).
+    return para?.align ?? (para?.math ? "ctr" : undefined)
   }
 
   textAnchor(): ShapeText["anchor"] {
@@ -1266,12 +1279,27 @@ export class ObjectCommands {
       editor.set(formatText(editor.text(), from, to, patch))
       return
     }
-    const ids = this.textTargets().map((o) => o.id)
+    const ids = [...this.textTargets(), ...this.equations()].map((o) => o.id)
     if (!ids.length) return
     this.update(
       label,
       (o) => {
         const shape = o as SheetShape
+        if (shape.text?.paragraphs.some((p) => p.math)) {
+          // An equation's look: its look run, without the font (it keeps its math font); its box fits the new size.
+          for (const p of shape.text.paragraphs) {
+            if (!p.math) continue
+            const run = { ...(p.runs[0] ?? { text: "" }) } as Record<string, unknown>
+            for (const [k, v] of Object.entries(patch)) {
+              if (k === "font") continue
+              if (v === null || v === undefined) delete run[k]
+              else run[k] = v
+            }
+            p.runs = [run as unknown as TextRun]
+          }
+          if (shape.text.autoFit) this.fit(shape)
+          return
+        }
         const text: ShapeText = shape.text ?? { paragraphs: [{ runs: [] }] }
         // An empty shape keeps the look for what's typed into it later.
         shape.text = formatText(text, 0, Math.max(1, textLength(text)), patch)
@@ -1288,11 +1316,19 @@ export class ObjectCommands {
       editor.set(alignText(editor.text(), from, to, align))
       return
     }
-    const ids = this.textTargets().map((o) => o.id)
+    const ids = [...this.textTargets(), ...this.equations()].map((o) => o.id)
     this.update(
       "Alignment",
       (o) => {
         const shape = o as SheetShape
+        if (shape.text?.paragraphs.some((p) => p.math)) {
+          for (const p of shape.text.paragraphs)
+            if (p.math) {
+              if (align && align !== "just") p.align = align
+              else delete p.align
+            }
+          return
+        }
         shape.text = alignText(shape.text ?? { paragraphs: [{ runs: [] }] }, 0, Number.MAX_SAFE_INTEGER, align)
       },
       ids,
@@ -1301,7 +1337,10 @@ export class ObjectCommands {
 
   /** Home › Top, Middle, Bottom Align: where the text sits in each shape. */
   anchorShapeText(anchor: ShapeText["anchor"]) {
-    const ids = this.textEditor && this.editing !== null ? [this.editing] : this.textTargets().map((o) => o.id)
+    const ids =
+      this.textEditor && this.editing !== null
+        ? [this.editing]
+        : [...this.textTargets(), ...this.equations()].map((o) => o.id)
     this.update(
       "Alignment",
       (o) => {

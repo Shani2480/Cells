@@ -11,7 +11,8 @@ export type MathBox = { w: number; a: number; d: number; svg: string }
 
 export const MATH_FONT = `'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'DejaVu Math TeX Gyre', 'Noto Sans Math', serif`
 
-type Ctx = { size: number; color: string; measure: Measure; level: number; inFraction: boolean }
+/** `bold`: the whole equation in bold (Home › Bold on it). */
+type Ctx = { size: number; color: string; measure: Measure; level: number; inFraction: boolean; bold: boolean }
 
 const n = (v: number) => Math.round(v * 100) / 100
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -30,8 +31,9 @@ const BIN = new Set([..."+−-±∓×÷⋅∙∗∘∩∪∧∨⊕⊗⊖"])
 const REL = new Set([..."=<>≤≥≠≈≡≅∼∝→←↔⇒⇐⇔∈∉∋⊂⊃⊆⊇≪≫⊥∥:≔"])
 const PUNCT = new Set([...",;"])
 
-function glyph(text: string, ctx: Ctx, font = MATH_FONT, size = ctx.size): MathBox {
-  const css = `${n(size)}px ${font}`
+function glyph(text: string, ctx: Ctx, bold = ctx.bold, size = ctx.size): MathBox {
+  // (The weight goes before the size in a CSS font.)
+  const css = `${bold ? "700 " : ""}${n(size)}px ${MATH_FONT}`
   const w = ctx.measure(text, css)
   return {
     w,
@@ -99,7 +101,7 @@ function runAtoms(node: Extract<MathNode, { t: "r" }>, ctx: Ctx): Atom[] {
   const flush = () => {
     if (!word) return
     const shown = node.sty ? word : [...word].map(mathItalic).join("")
-    const box = glyph(shown, ctx, node.sty === "b" || node.sty === "bi" ? `700 ${MATH_FONT}` : MATH_FONT)
+    const box = glyph(shown, ctx, ctx.bold || node.sty === "b" || node.sty === "bi")
     // Spaces kept as text (after a comma) space nothing themselves: what follows them starts afresh.
     out.push({ box, kind: word.trim() ? "ord" : "open" })
     word = ""
@@ -290,7 +292,7 @@ function limits(base: MathBox, below: MathList | null, above: MathList | null, c
 function nary(node: Extract<MathNode, { t: "nary" }>, ctx: Ctx): MathBox {
   const integral = /[∫∬∭∮∯∰]/.test(node.chr)
   const big = ctx.size * (ctx.level === 0 ? (integral ? 1.6 : 1.4) : 1.1)
-  const sign = glyph(node.chr, ctx, MATH_FONT, big)
+  const sign = glyph(node.chr, ctx, ctx.bold, big)
   const ax = axis(ctx)
   const ink = { a: big * 0.62, d: big * 0.28 }
   // The glyph placed so the middle of its ink is on the axis.
@@ -557,6 +559,12 @@ function fence(chr: string, a: number, d: number, ctx: Ctx): MathBox {
 }
 
 /** An equation's lines as boxes at `size` pixels in `color`. */
-export function layoutEquation(lines: MathList[], size: number, color: string, measure: Measure): MathBox[] {
-  return lines.map((l) => layoutList(l, { size, color, measure, level: 0, inFraction: false }))
+export function layoutEquation(
+  lines: MathList[],
+  size: number,
+  color: string,
+  measure: Measure,
+  bold = false,
+): MathBox[] {
+  return lines.map((l) => layoutList(l, { size, color, measure, level: 0, inFraction: false, bold }))
 }
