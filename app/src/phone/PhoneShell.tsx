@@ -100,7 +100,10 @@ export function PhoneShell({
       disabled={!registry.isEnabled(id, env)}
       onClick={() => {
         run(id)
-        onFocusGrid()
+        // Back to the sheet, unless the command opened a dialog (Find), whose field has the keyboard.
+        requestAnimationFrame(() => {
+          if (!document.activeElement?.closest(".dialog")) onFocusGrid()
+        })
       }}
     >
       {icon}

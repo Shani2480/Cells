@@ -962,6 +962,10 @@ included, on-device and opt-in.
   (Hugging Face) download once, 149 MB, each pinned and checked against its SHA-256, kept in the app's storage
   (works offline), with Remove; the build leaves the runtime out. Limits: no NPU (WebNN isn't used); no Select and
   Correct (rewrite or erase instead); handwriting the model misreads (a cursive x as X) has to be written again.
+- ✅ Fix (phone): Find and Replace was the whole screen, so the cell it found was hidden behind it. On a phone it's
+  now a panel over the top of the window; the sheet fits between it and the keyboard and the found cell is scrolled
+  into view there. The phone's Find button no longer hands the keyboard back to the sheet (typing went into a cell).
+  Limit: with a long Find All list the panel's half of the screen scrolls.
 - ⬜ 5. Version 0.10.0 with its release notes and hints for the new special features.
 
 ## 4. Verifying against Excel (all phases)

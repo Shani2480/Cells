@@ -541,6 +541,32 @@ html.is-phone .dialog-btn {
   flex: 1;
 }
 
+/*
+ * A modeless dialog on a phone (Find and Replace): a panel over the top of the window, not the whole screen, so the
+ * sheet stays in sight under it and above the keyboard (FindDialogs.tsx pads the window to fit).
+ */
+html.is-phone .dialog-backdrop.is-modeless {
+  align-items: flex-start;
+}
+
+html.is-phone .dialog-backdrop.is-modeless > .dialog {
+  height: auto;
+  max-height: 50%;
+  border-bottom: 1px solid var(--app-ribbon-border);
+}
+
+html.is-phone .is-modeless .dialog-title {
+  height: 40px;
+}
+
+html.is-phone .is-modeless .dialog-actions {
+  padding: 8px 12px;
+}
+
+html.is-phone .is-modeless .fr-gap {
+  display: none;
+}
+
 html.is-phone .backstage {
   inset: 0;
   flex-direction: column;

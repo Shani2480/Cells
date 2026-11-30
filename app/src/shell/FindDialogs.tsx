@@ -1,5 +1,5 @@
 import type { SpecialKind, ValueKinds } from "@cells/core"
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
 import type { SheetController } from "@/sheet/controller"
 import type { FoundCell, SearchOptions } from "@/sheet/find"
 import { cn } from "@/lib/cn"
@@ -11,6 +11,56 @@ const LOOK_IN: { id: SearchOptions["lookIn"]; label: string }[] = [
   { id: "notes", label: "Notes" },
   { id: "comments", label: "Comments" },
 ]
+
+/**
+ * On a phone, Find and Replace is a panel over the top of the window and the keyboard covers the bottom: the window
+ * is padded by what they hide of the sheet, so the sheet fits between them and a found cell is scrolled into view
+ * there, not under either.
+ */
+function useSheetClearOnPhone(inside: RefObject<HTMLElement | null>, controller: SheetController) {
+  useLayoutEffect(() => {
+    if (!document.documentElement.classList.contains("is-phone")) return
+    const dialog = inside.current?.closest<HTMLElement>(".dialog")
+    const frame = document.querySelector<HTMLElement>(".app-window-frame")
+    if (!dialog || !frame) return
+    const vv = window.visualViewport
+    let top = 0
+    let bottom = 0
+    let frameId = 0
+    const fit = () => {
+      const sheet = frame.querySelector<HTMLElement>(".grid-host")
+      if (!sheet) return
+      // Where the sheet starts with no padding, and where the keyboard (or the screen) starts.
+      const sheetTop = sheet.getBoundingClientRect().top - top
+      const shown = vv ? vv.offsetTop + vv.height : window.innerHeight
+      const nextTop = Math.max(0, Math.round(dialog.getBoundingClientRect().bottom - sheetTop))
+      const nextBottom = Math.max(0, Math.round(frame.getBoundingClientRect().bottom - shown))
+      if (nextTop === top && nextBottom === bottom) return
+      top = nextTop
+      bottom = nextBottom
+      frame.style.boxSizing = "border-box"
+      frame.style.paddingTop = `${top}px`
+      frame.style.paddingBottom = `${bottom}px`
+      // The sheet takes its new size on the next frames, then the active (found) cell is brought into view.
+      cancelAnimationFrame(frameId)
+      frameId = requestAnimationFrame(() => (frameId = requestAnimationFrame(() => controller.revealActive())))
+    }
+    fit()
+    const sized = new ResizeObserver(fit)
+    sized.observe(dialog)
+    vv?.addEventListener("resize", fit)
+    vv?.addEventListener("scroll", fit)
+    return () => {
+      cancelAnimationFrame(frameId)
+      sized.disconnect()
+      vv?.removeEventListener("resize", fit)
+      vv?.removeEventListener("scroll", fit)
+      frame.style.boxSizing = ""
+      frame.style.paddingTop = ""
+      frame.style.paddingBottom = ""
+    }
+  }, [inside, controller])
+}
 
 /**
  * Find and Replace (Ctrl+F, Ctrl+H): modeless, as Excel's, so the sheet can be clicked while it's open. Options >>
@@ -34,6 +84,8 @@ export function FindReplaceDialog({
   const [found, setFound] = useState<FoundCell[] | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const set = (patch: Partial<SearchOptions>) => setO((x) => ({ ...x, ...patch }))
+  const ref = useRef<HTMLDivElement>(null)
+  useSheetClearOnPhone(ref, controller)
   // Replace looks in formulas only.
   const opts: SearchOptions = tab === "replace" ? { ...o, lookIn: "formulas" } : o
 
@@ -74,7 +126,7 @@ export function FindReplaceDialog({
         </div>
       }
     >
-      <div className="fr">
+      <div className="fr" ref={ref}>
         <div className="fr-tabs" role="tablist" aria-label="Find and Replace">
           {(["find", "replace"] as const).map((t) => (
             <button
