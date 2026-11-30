@@ -971,6 +971,29 @@ included, on-device and opt-in.
 - ✅ 5. Version 0.10.0 with its release notes and hints for the new special features (Ink Equation, equations in
   LaTeX; both in Help).
 
+### Phase 11 — On-device AI, conditional formatting rules, phone and tablet (0.11.0) 🔄
+
+Chosen 2026-11-30 from the shortlist (data connections, older formats, equation and shape leftovers, the verify
+sweep and digital signatures stay for later). In this order, one commit per part.
+
+- ⬜ 1. The built-in AI engine on the desktop, shared with Inkspire: Inkspire's pinned llama.cpp `llama-server` and
+  its Qwen2.5 models (Small 1.5B, Standard 3B, Best quality 7B), downloaded on first use, checked against their
+  SHA-256 and run on a random localhost port, Vulkan on a discrete graphics card, else the processor; stopped after
+  ten quiet minutes and when Cells closes. The files live in Inkspire's folder (`com.aiword.app/local-ai`), so a
+  model downloaded by either app is used by both, and either can remove it. Opt-in: the setup's AI step and File ›
+  Options › AI offer it with the download's size; the AI dialogs say "on this computer". The engine is Linux-only
+  in Inkspire, and starts Linux-only here (Windows and macOS builds of the same release exist: added if the
+  Windows build can be checked in the Office VM). Android isn't included (no child processes there).
+- ⬜ 2. Conditional formatting rules finished: Manage Rules › Edit Rule (every rule kind, in Excel's Edit
+  Formatting Rule dialog) and New Rule's "Format all cells based on their values" (2-colour and 3-colour scales,
+  data bars with Negative Value and Axis…, icon sets with their rules, reverse order and icon only; minimum,
+  midpoint and maximum as lowest/highest value, number, percent, formula, percentile), with Excel's preview.
+  Checked in Excel 365.
+- ⬜ 3. Phone and tablet: the `android` branch brought up to 0.11.0; simple touch forms of what still needs a mouse
+  (chart elements, dragging pane dividers); Ink Equation with a real pen on the tablet, Find and Replace with the
+  phone's keyboard, and the AI engine's absence on Android said plainly.
+- ⬜ 4. Version 0.11.0 with its release notes and hints for the new special features.
+
 ## 4. Verifying against Excel (all phases)
 
 - **Mechanism:** local, git-ignored tooling like Inkspire's Word renderer: copy files into the Office VM through the

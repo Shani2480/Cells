@@ -252,6 +252,13 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - [x] 4 Equations: a math font, Normal Text, size, alignment ✅; b Unicode/LaTeX ✅; c in-place editing ✅; d Ink Equation ✅
 - [x] 5 0.10.0 release notes and hints ✅ (released 2026-11-30)
 
+## Phase 11 — On-device AI, conditional formatting rules, phone and tablet (0.11.0)
+
+- [ ] 1 Built-in AI engine on the desktop, shared with Inkspire (llama.cpp + Qwen2.5, opt-in download)
+- [ ] 2 Conditional formatting: Edit Rule, "Format all cells based on their values"
+- [ ] 3 Phone and tablet: android branch, touch forms of chart elements and pane dividers, device checks
+- [ ] 4 0.11.0 release notes and hints
+
 ## Later (from Phase 7)
 
 - ~~Spelling and Thesaurus: more languages as optional downloads (first-run setup / Settings), with the language
