@@ -21,6 +21,16 @@ describe("release notes", () => {
     expect(listed).toEqual(RELEASE_NOTES.map((n) => `${n.version} ${n.date}`))
   })
 
+  it("the README shows the version and lists every release", () => {
+    const readme = readFileSync(join(root, "README.md"), "utf8")
+    expect(readme).toContain(`Version ${CURRENT_VERSION}.`)
+    const releases = readme.slice(readme.indexOf("## Releases"))
+    const listed = [...releases.matchAll(/^\| \[?(\d+\.\d+\.\d+)\]?[^|]*\| (\d{4}-\d\d-\d\d) \|/gm)].map(
+      (m) => `${m[1]} ${m[2]}`,
+    )
+    expect(listed).toEqual(RELEASE_NOTES.map((n) => `${n.version} ${n.date}`))
+  })
+
   it("versions are semver and newest first", () => {
     const parts = RELEASE_NOTES.map((n) => n.version.split(".").map(Number))
     for (const p of parts) expect(p.length === 3 && p.every(Number.isInteger)).toBe(true)

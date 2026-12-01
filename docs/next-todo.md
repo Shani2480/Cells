@@ -354,17 +354,16 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 
 ## Later (from Phase 4)
 
-- PDF pages are pictures of the pages, so their text can't be selected or searched.
+- ~~PDF pages are pictures of the pages, so their text can't be selected or searched.~~ (done in 0.8.1)
 - Even-page and first-page headers from Excel files are kept but can't be edited.
 - ~~Black and white printing is saved but not applied to the drawing.~~ Done in Phase 9.
 - Charts: Format tab, Insert Chart dialog, Move Chart, chart sheets.
-- Flash Fill's live suggestion while typing.
+- ~~Flash Fill's live suggestion while typing.~~ (done in 0.8.1)
 - Sparklines and `.ods` (both marked optional in PLAN.md).
 
 ## Later (from Phase 3)
 
-- Notes and comments don't move with Insert/Delete Cells (shift) or a cut and paste. They do move with whole rows
-  and columns.
+- ~~Notes and comments don't move with Insert/Delete Cells (shift) or a cut and paste.~~ (done in 0.8.1)
 - ~~"Select locked cells" off isn't enforced.~~ Done in Phase 9. With both select options off the cursor stays
   where it is (Excel hides it).
 - ~~Rows don't refit when a column width changes; edits over 20,000 rows don't refit rows at all.~~ Done in Phase 9
