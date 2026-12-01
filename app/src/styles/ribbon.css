@@ -1671,7 +1671,7 @@
   max-width: 72px;
 }
 
-.cf-rule-types {
+.dialog-list.cf-rule-types {
   height: auto;
 }
 
@@ -1693,6 +1693,96 @@
   background: #ffffff;
   color: #000000;
   font: 13px var(--font-cell, inherit);
+}
+
+/* Format all cells based on their values (app/src/shell/cf/ValueRuleFields.tsx). */
+.cf-values {
+  display: grid;
+  gap: 8px;
+}
+
+.cf-value-grid {
+  display: grid;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.cf-value-grid.is-2 {
+  grid-template-columns: 56px repeat(2, minmax(0, 1fr));
+}
+
+.cf-value-grid.is-3 {
+  grid-template-columns: 56px repeat(3, minmax(0, 1fr));
+}
+
+.cf-value-grid > strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cf-value-grid > .dialog-field,
+.cf-value-grid .cfp-color {
+  width: 100%;
+  min-width: 0;
+}
+
+.cf-value-preview {
+  display: inline-block;
+  width: 200px;
+  height: 20px;
+  border: 1px solid var(--app-divider);
+  background: #ffffff;
+}
+
+.cf-value-preview.is-small {
+  width: 110px;
+  height: 16px;
+}
+
+.cf-value-preview.is-bar {
+  position: relative;
+}
+
+.cf-value-preview.is-bar > span {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: 66%;
+  border: 1px solid transparent;
+}
+
+.cf-icon-preview {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.cf-icon-rules {
+  display: grid;
+  gap: 4px;
+}
+
+.cf-icon-head,
+.cf-icon-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.4fr) 56px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.cf-icon-head {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cf-icon-cell {
+  display: flex;
+  justify-content: center;
+}
+
+.cf-icon-last {
+  grid-column: 2 / -1;
 }
 
 .cf-manage-toolbar {

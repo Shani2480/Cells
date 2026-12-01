@@ -3,7 +3,7 @@ import { drawIcon } from "@/grid/cf-icons"
 import type { CellPainter } from "@/grid/draw-cells"
 import { COLOR_SCALES, DATA_BAR_COLORS, ICON_SET_GROUPS } from "@/sheet/conditional"
 import { ICON_SETS, type IconSetName } from "@cells/core"
-import type { Command, RibbonEnv } from "./registry"
+import type { Command, MenuEntry, RibbonEnv } from "./registry"
 
 /** Opens a quick rule dialog ("cf:greaterThan", …). */
 const quick = (id: string, label: string, kind: string, description?: string): Command => ({
@@ -125,6 +125,8 @@ export function conditionalCommands(): Command[] {
         { panel: (env, close) => <BarGrid env={env} close={close} gradient /> },
         { heading: "Solid Fill" },
         { panel: (env, close) => <BarGrid env={env} close={close} gradient={false} /> },
+        "-",
+        "CFMoreBarRules",
       ],
     },
     {
@@ -154,12 +156,14 @@ export function conditionalCommands(): Command[] {
             </div>
           ),
         },
+        "-",
+        "CFMoreScaleRules",
       ],
     },
     {
       id: "ConditionalFormattingIconSetsGallery",
       label: "Icon Sets",
-      menu: ICON_SET_GROUPS.flatMap((g) => [
+      menu: ICON_SET_GROUPS.flatMap((g): MenuEntry[] => [
         { heading: g.heading },
         {
           panel: (env: RibbonEnv, close: () => void) => (
@@ -184,8 +188,12 @@ export function conditionalCommands(): Command[] {
             </div>
           ),
         },
-      ]),
+      ]).concat(["-", "CFMoreIconRules"] as MenuEntry[]),
     },
+    // Excel's More Rules… under each gallery: New Formatting Rule with that style.
+    { id: "CFMoreBarRules", label: "More Rules...", run: (env) => env.dialog("cfNew:values:bar") },
+    { id: "CFMoreScaleRules", label: "More Rules...", run: (env) => env.dialog("cfNew:values:scale3") },
+    { id: "CFMoreIconRules", label: "More Rules...", run: (env) => env.dialog("cfNew:values:icons") },
     {
       id: "ConditionalFormattingNewRule",
       label: "New Rule...",

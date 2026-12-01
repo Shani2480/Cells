@@ -985,11 +985,14 @@ sweep and digital signatures stay for later). In this order, one commit per part
   in Inkspire, and starts Linux-only here (Windows and macOS builds of the same release exist: added if the
   Windows build can be checked in the Office VM). Android isn't included (no child processes there). Done
   2026-12-01 (7dc3368); a run with a real model is on docs/verify-list.md.
-- ⬜ 2. Conditional formatting rules finished: Manage Rules › Edit Rule (every rule kind, in Excel's Edit
+- ✅ 2. Conditional formatting rules finished: Manage Rules › Edit Rule (every rule kind, in Excel's Edit
   Formatting Rule dialog) and New Rule's "Format all cells based on their values" (2-colour and 3-colour scales,
   data bars with Negative Value and Axis…, icon sets with their rules, reverse order and icon only; minimum,
   midpoint and maximum as lowest/highest value, number, percent, formula, percentile), with Excel's preview.
-  Checked in Excel 365.
+  Checked in Excel 365. Done 2026-12-01: also Show Bar Only and each icon's > or >= (kept in
+  .xlsx both ways, read by Excel 365 as set: scale types and colours, bar fill, border, axis and negative bars, icon
+  criteria). Known limits: the 10 icon styles Cells draws (Excel has 20), no icon chosen per row, no Bar Direction;
+  .ods files don't keep Show Bar Only or ">" yet.
 - ⬜ 3. Phone and tablet: the `android` branch brought up to 0.11.0; simple touch forms of what still needs a mouse
   (chart elements, dragging pane dividers); Ink Equation with a real pen on the tablet, Find and Replace with the
   phone's keyboard, and the AI engine's absence on Android said plainly.

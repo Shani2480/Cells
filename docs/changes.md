@@ -2,6 +2,28 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Conditional formatting rules finished (Phase 11, part 2)
+
+**Built**
+
+- New Formatting Rule › Format all cells based on their values (`app/src/shell/cf/ValueRuleFields.tsx`): 2-Color and
+  3-Color Scale (Lowest/Highest Value, Number, Percent, Formula, Percentile, colours, preview), Data Bar (Automatic
+  too; Solid or Gradient Fill, No or Solid Border, colours, Show Bar Only, preview, and Negative Value and Axis
+  Settings: negative fill or the positive bar's, axis Automatic, Cell midpoint or None, axis colour), Icon Sets
+  (style, the rule per icon with > or >=, Number/Percent/Formula/Percentile, Reverse Icon Order, Show Icon Only).
+  Excel's checks: numbers, 0–100 for percent and percentile, ends that rise.
+- Manage Rules › Edit Rule (and a double-click) opens Edit Formatting Rule with the rule as it is, every kind; the
+  Format column shows scales, bars and icons. Data Bars, Color Scales and Icon Sets have Excel's More Rules….
+- Model: `showValue: false` on data bars and `gte: false` on thresholds, read and written in .xlsx (`<dataBar
+showValue="0">`, `<cfvo gte="0">`), drawn by the grid.
+
+**Checked:** Vitest (the dialog, Edit Rule, the .xlsx round trip). In Excel 365 (VM): a workbook with a 3-colour scale
+(number, percent, percentile), a solid bar-only bar with no border, midpoint axis in red and same-colour negative
+bars, and a reversed icon-only icon set with >= 33% and > 50 opens without repair, Excel's object model reports every
+setting as written, and Excel's own save reads back into the same rules. Screenshots light and dark.
+
+**Open:** Excel's other 10 icon styles and choosing an icon per row; Bar Direction; .ods keeping Show Bar Only and >.
+
 ## 2026-12-01 — Cells updates itself (for 0.11.0)
 
 **Built**

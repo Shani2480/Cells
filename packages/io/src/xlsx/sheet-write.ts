@@ -490,7 +490,7 @@ function cfvo(t: CFThreshold, end: "min" | "max" = "min"): string {
       : type === "formula"
         ? formulaToFile("=" + (t.value ?? "0"))
         : (t.value ?? "0")
-  return `<cfvo${attrText({ type, val })}/>`
+  return `<cfvo${attrText({ type, val, gte: t.gte === false ? "0" : undefined })}/>`
 }
 
 const URI_CF_RULE = "{B025F937-C7B1-47D3-B67F-A62EFF666E3E}"
@@ -601,7 +601,7 @@ function ruleXml(
       return {
         attrs: { type: "dataBar" },
         body:
-          `<dataBar>${cfvo(rule.min)}${cfvo(rule.max, "max")}${cfColorXml("color", rule)}</dataBar>` +
+          `<dataBar${rule.showValue === false ? ` showValue="0"` : ""}>${cfvo(rule.min)}${cfvo(rule.max, "max")}${cfColorXml("color", rule)}</dataBar>` +
           (barId
             ? `<extLst><ext uri="${URI_CF_RULE}" xmlns:x14="${NS_X14}"><x14:id>${barId}</x14:id></ext></extLst>`
             : ""),

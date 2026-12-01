@@ -1,4 +1,5 @@
 import {
+  ICON_SETS,
   parseInput,
   parseRange,
   rangeName,
@@ -9,10 +10,12 @@ import {
   type TimePeriod,
 } from "@cells/core"
 import { useEffect, useMemo, useState } from "react"
+import { CfIcon } from "@/grid/CfIcon"
 import type { SheetController } from "@/sheet/controller"
 import { appliesToText, CF_PRESETS, describeRule, nextRuleId, PERIODS, periodText } from "@/sheet/conditional"
 import { Dialog } from "../Dialog"
 import { RuleFormatDialog } from "./RuleFormatDialog"
+import { ValueRuleFields, defaultValueRule, valueRuleProblem, type ValueRule, type ValueStyle } from "./ValueRuleFields"
 
 /** What the user typed as a rule value: a formula ("=$A$1"), a number or date, or text (quoted). */
 export function valueFormula(text: string): string {
@@ -53,8 +56,12 @@ const formatStyle = (f: Format): CFStyle => ("custom" in f ? f.custom : CF_PRESE
  * The format a rule dialog gives its rule, and Custom Format… (Format Cells for the rule): the format, the dialog
  * that edits it (rendered by the rule dialog), and what the format list and the Format… button do.
  */
-function useRuleFormat(controller: SheetController) {
-  const [format, setFormat] = useState<Format>({ preset: 0 })
+function useRuleFormat(controller: SheetController, initial?: CFStyle) {
+  const [format, setFormat] = useState<Format>(() => {
+    if (!initial) return { preset: 0 }
+    const preset = CF_PRESETS.findIndex((p) => JSON.stringify(p.style) === JSON.stringify(initial))
+    return preset >= 0 ? { preset } : { custom: initial }
+  })
   const [editing, setEditing] = useState(false)
   const style = formatStyle(format)
   const dialog = editing ? (
@@ -253,7 +260,7 @@ export function QuickRuleDialog({
 // ── New Formatting Rule ───────────────────────────────────────────────────────────────────────────────────────
 
 const RULE_TYPES = [
-  { id: "values", label: "Format all cells based on their values", built: false },
+  { id: "values", label: "Format all cells based on their values", built: true },
   { id: "contains", label: "Format only cells that contain", built: true },
   { id: "top", label: "Format only top or bottom ranked values", built: true },
   { id: "average", label: "Format only values that are above or below average", built: true },
@@ -274,9 +281,37 @@ const OPERATORS: { op: CellIsOperator; label: string }[] = [
   { op: "lessThanOrEqual", label: "less than or equal to" },
 ]
 
+/** Where Edit Rule opens for a rule: its type in the list, and the choices it was made with. */
+function ruleTypeOf(rule: CFRule): RuleType {
+  switch (rule.kind) {
+    case "colorScale":
+    case "dataBar":
+    case "iconSet":
+      return "values"
+    case "top":
+      return "top"
+    case "average":
+      return "average"
+    case "duplicate":
+      return "unique"
+    case "expression":
+      return "formula"
+    default:
+      return "contains"
+  }
+}
+
+/** A rule value as typed back into the box: a number or text as itself, anything else as a formula. */
+function valueText(formula: string | undefined): string {
+  if (formula === undefined) return ""
+  if (/^-?\d+(\.\d+)?$/.test(formula)) return formula
+  const text = /^"((?:[^"]|"")*)"$/.exec(formula)
+  return text ? text[1].replace(/""/g, '"') : "=" + formula
+}
+
 /**
- * New Formatting Rule. The format is one of the quick dialogs' presets, or the rule's own from Format... (Format
- * Cells for a rule, as Excel's button).
+ * New Formatting Rule, and Edit Formatting Rule when it is given a rule (`initial`). The format is one of the quick
+ * dialogs' presets, or the rule's own from Format... (Format Cells for a rule, as Excel's button).
  */
 export function NewRuleDialog({
   controller,
@@ -284,6 +319,7 @@ export function NewRuleDialog({
   onRule,
   onClose,
   title = "New Formatting Rule",
+  initial,
 }: {
   controller: SheetController
   start: string
@@ -291,31 +327,58 @@ export function NewRuleDialog({
   onRule?: (rule: CFRule) => void
   onClose: () => void
   title?: string
+  /** Edit Rule: the rule as it is. */
+  initial?: CFRule
 }) {
-  const [type, setType] = useState<RuleType>(RULE_TYPES.some((t) => t.id === start) ? (start as RuleType) : "contains")
-  const [subject, setSubject] = useState<"value" | "text" | "date" | "blanks" | "noBlanks" | "errors" | "noErrors">(
-    "value",
+  const r = initial
+  // "values" may name the style to start with ("values:bar"), as the galleries' More Rules… do.
+  const [startType, startStyle] = start.split(":") as [string, ValueStyle | undefined]
+  const [type, setType] = useState<RuleType>(() =>
+    r ? ruleTypeOf(r) : RULE_TYPES.some((t) => t.id === startType) ? (startType as RuleType) : "contains",
   )
-  const [operator, setOperator] = useState<CellIsOperator>("between")
-  const [a, setA] = useState("")
-  const [b, setB] = useState("")
-  const [textOp, setTextOp] = useState<"contains" | "notContains" | "beginsWith" | "endsWith">("contains")
-  const [period, setPeriod] = useState<TimePeriod>("yesterday")
-  const [bottom, setBottom] = useState(false)
-  const [rank, setRank] = useState("10")
-  const [percent, setPercent] = useState(false)
-  const [below, setBelow] = useState(false)
-  const [equal, setEqual] = useState(false)
-  const [unique, setUnique] = useState(false)
-  const [formula, setFormula] = useState("")
-  const format = useRuleFormat(controller)
+  const [subject, setSubject] = useState<"value" | "text" | "date" | "blanks" | "noBlanks" | "errors" | "noErrors">(
+    () =>
+      r?.kind === "text"
+        ? "text"
+        : r?.kind === "date"
+          ? "date"
+          : r?.kind === "blanks"
+            ? r.blank
+              ? "blanks"
+              : "noBlanks"
+            : r?.kind === "errors"
+              ? r.errors
+                ? "errors"
+                : "noErrors"
+              : "value",
+  )
+  const [operator, setOperator] = useState<CellIsOperator>(r?.kind === "cellIs" ? r.operator : "between")
+  const [a, setA] = useState(r?.kind === "cellIs" ? valueText(r.values[0]) : r?.kind === "text" ? r.text : "")
+  const [b, setB] = useState(r?.kind === "cellIs" ? valueText(r.values[1]) : "")
+  const [textOp, setTextOp] = useState<"contains" | "notContains" | "beginsWith" | "endsWith">(
+    r?.kind === "text" ? r.operator : "contains",
+  )
+  const [period, setPeriod] = useState<TimePeriod>(r?.kind === "date" ? r.period : "yesterday")
+  const [bottom, setBottom] = useState(r?.kind === "top" && r.bottom)
+  const [rank, setRank] = useState(r?.kind === "top" ? String(r.rank) : "10")
+  const [percent, setPercent] = useState(r?.kind === "top" && r.percent)
+  const [below, setBelow] = useState(r?.kind === "average" && r.below)
+  const [equal, setEqual] = useState(r?.kind === "average" && r.equal)
+  const [unique, setUnique] = useState(r?.kind === "duplicate" && r.unique)
+  const [formula, setFormula] = useState(r?.kind === "expression" ? "=" + r.formula : "")
+  const [values, setValues] = useState<ValueRule>(() =>
+    r && (r.kind === "colorScale" || r.kind === "dataBar" || r.kind === "iconSet")
+      ? (JSON.parse(JSON.stringify(r)) as ValueRule)
+      : defaultValueRule(startStyle ?? "scale2"),
+  )
+  const format = useRuleFormat(controller, r && "style" in r ? r.style : undefined)
   const [error, setError] = useState<string | null>(null)
   const style: CFStyle = format.style
 
   const build = (): CFRule | string => {
     switch (type) {
       case "values":
-        return "Not built yet."
+        return valueRuleProblem(values) ?? values
       case "contains":
         switch (subject) {
           case "value": {
@@ -371,7 +434,7 @@ export function NewRuleDialog({
 
   return (
     <>
-      <Dialog title={title} onCancel={onClose} onAccept={accept} width={520}>
+      <Dialog title={title} onCancel={onClose} onAccept={accept} width={type === "values" ? 600 : 520}>
         <span className="dialog-label">Select a Rule Type:</span>
         <div className="dialog-list cf-rule-types" role="listbox" aria-label="Rule type">
           {RULE_TYPES.map((t) => (
@@ -380,7 +443,7 @@ export function NewRuleDialog({
               type="button"
               role="option"
               aria-selected={t.id === type}
-              disabled={!t.built}
+              disabled={!t.built || (r !== undefined && t.id !== type && !t.built)}
               title={t.built ? undefined : "Not built yet."}
               className={`dialog-list-item${t.id === type ? " is-selected" : ""}`}
               onClick={() => {
@@ -394,6 +457,19 @@ export function NewRuleDialog({
         </div>
         <span className="dialog-label">Edit the Rule Description:</span>
         <div className="cf-rule-edit">
+          {type === "values" ? (
+            <>
+              <span className="dialog-label">Format all cells based on their values:</span>
+              <ValueRuleFields
+                controller={controller}
+                rule={values}
+                onChange={(next) => {
+                  setValues(next)
+                  setError(null)
+                }}
+              />
+            </>
+          ) : null}
           {type === "contains" ? (
             <>
               <span className="dialog-label">Format only cells with:</span>
@@ -556,7 +632,7 @@ export function NewRuleDialog({
               />
             </>
           ) : null}
-          <div className="cf-quick-row">
+          <div className="cf-quick-row" hidden={type === "values"}>
             <span className="dialog-label">Preview:</span>
             <span className="cf-format-preview" style={presetPreview(style)}>
               AaBbCcYyZz
@@ -611,6 +687,7 @@ export function ManageRulesDialog({ controller, onClose }: { controller: SheetCo
   const [scope, setScope] = useState<"selection" | "sheet">("selection")
   const [chosen, setChosen] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<CFEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
   const selection = controller.selection.ranges
   const overlaps = (e: CFEntry) =>
@@ -660,7 +737,7 @@ export function ManageRulesDialog({ controller, onClose }: { controller: SheetCo
           <button type="button" className="dialog-btn" onClick={() => setAdding(true)}>
             New Rule...
           </button>
-          <button type="button" className="dialog-btn" disabled title="Not built yet.">
+          <button type="button" className="dialog-btn" disabled={index < 0} onClick={() => setEditing(entries[index])}>
             Edit Rule...
           </button>
           <button
@@ -725,14 +802,14 @@ export function ManageRulesDialog({ controller, onClose }: { controller: SheetCo
               aria-selected={e.id === chosen}
               className={`cf-manage-row${e.id === chosen ? " is-selected" : ""}`}
               onClick={() => setChosen(e.id)}
+              onDoubleClick={() => {
+                setChosen(e.id)
+                setEditing(e)
+              }}
             >
               <span role="gridcell">{describeRule(e.rule)}</span>
               <span role="gridcell">
-                {"style" in e.rule ? (
-                  <span className="cf-format-preview" style={presetPreview(e.rule.style)}>
-                    AaBbCcYyZz
-                  </span>
-                ) : null}
+                <RulePreview rule={e.rule} />
               </span>
               <span role="gridcell">
                 <input
@@ -775,6 +852,16 @@ export function ManageRulesDialog({ controller, onClose }: { controller: SheetCo
           </button>
         </div>
       </Dialog>
+      {editing ? (
+        <NewRuleDialog
+          controller={controller}
+          start="contains"
+          title="Edit Formatting Rule"
+          initial={editing.rule}
+          onClose={() => setEditing(null)}
+          onRule={(rule) => setEntries(entries.map((x) => (x.id === editing.id ? { ...x, rule } : x)))}
+        />
+      ) : null}
       {adding ? (
         <NewRuleDialog
           controller={controller}
@@ -794,6 +881,42 @@ export function ManageRulesDialog({ controller, onClose }: { controller: SheetCo
         />
       ) : null}
     </>
+  )
+}
+
+/** The Format column of Manage Rules: the format, or the scale, bar or icons as Excel shows them. */
+function RulePreview({ rule }: { rule: CFRule }) {
+  if ("style" in rule)
+    return (
+      <span className="cf-format-preview" style={presetPreview(rule.style)}>
+        AaBbCcYyZz
+      </span>
+    )
+  if (rule.kind === "colorScale")
+    return (
+      <span
+        className="cf-value-preview is-small"
+        style={{ background: `linear-gradient(to right, ${rule.points.map((p) => p.color).join(", ")})` }}
+      />
+    )
+  if (rule.kind === "dataBar")
+    return (
+      <span className="cf-value-preview is-bar is-small">
+        <span
+          style={{
+            background: rule.gradient ? `linear-gradient(to right, ${rule.color}, #ffffff)` : rule.color,
+            borderColor: rule.border === null ? "transparent" : (rule.border?.color ?? rule.color),
+          }}
+        />
+      </span>
+    )
+  const count = ICON_SETS[rule.set]
+  return (
+    <span className="cf-icon-preview">
+      {Array.from({ length: count }, (_, i) => (
+        <CfIcon key={i} icon={{ set: rule.set, index: rule.reverse ? i : count - 1 - i }} size={14} />
+      ))}
+    </span>
   )
 }
 

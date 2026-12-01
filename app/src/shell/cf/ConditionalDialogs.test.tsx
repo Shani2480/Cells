@@ -153,3 +153,104 @@ describe("conditional formatting dialogs", () => {
     expect(c.sheet.conditional).toEqual([])
   })
 })
+
+describe("Format all cells based on their values", () => {
+  const ok = () => fireEvent.click(screen.getAllByRole("button", { name: "OK" }).at(-1)!)
+
+  it("a 3-color scale with a percent midpoint and its own colours", () => {
+    const c = setup()
+    render(<NewRuleDialog controller={c} start="values:scale3" onClose={() => {}} />)
+    expect((screen.getByRole("combobox", { name: "Format Style" }) as HTMLSelectElement).value).toBe("scale3")
+    expect((screen.getByRole("textbox", { name: "Minimum value" }) as HTMLInputElement).disabled).toBe(true)
+    fireEvent.change(screen.getByRole("combobox", { name: "Midpoint type" }), { target: { value: "percent" } })
+    fireEvent.change(screen.getByRole("textbox", { name: "Midpoint value" }), { target: { value: "40" } })
+    ok()
+    expect(c.sheet.conditional[0].rule).toEqual({
+      kind: "colorScale",
+      points: [
+        { at: { type: "min" }, color: "#F8696B" },
+        { at: { type: "percent", value: "40" }, color: "#FFEB84" },
+        { at: { type: "max" }, color: "#63BE7B" },
+      ],
+    })
+    expect(c.cfAt(0, 0)?.fill).toBe("#F8696B")
+    expect(c.cfAt(1, 0)?.fill).toBe("#63BE7B")
+  })
+
+  it("refuses ends that don't rise, as Excel does", () => {
+    const c = setup()
+    render(<NewRuleDialog controller={c} start="values:scale2" onClose={() => {}} />)
+    for (const end of ["Minimum", "Maximum"])
+      fireEvent.change(screen.getByRole("combobox", { name: `${end} type` }), { target: { value: "num" } })
+    fireEvent.change(screen.getByRole("textbox", { name: "Minimum value" }), { target: { value: "9" } })
+    fireEvent.change(screen.getByRole("textbox", { name: "Maximum value" }), { target: { value: "2" } })
+    ok()
+    expect(screen.getByRole("alert").textContent).toBe("The Minimum value must be less than the Maximum value.")
+    expect(c.sheet.conditional).toEqual([])
+  })
+
+  it("a solid data bar with no border, bar only, and its negative bars and axis", () => {
+    const c = setup({ A1: "-4", A2: "10", A3: "7" })
+    render(<NewRuleDialog controller={c} start="values:bar" onClose={() => {}} />)
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show Bar Only" }))
+    fireEvent.change(screen.getByRole("combobox", { name: "Fill" }), { target: { value: "solid" } })
+    fireEvent.change(screen.getByRole("combobox", { name: "Border" }), { target: { value: "none" } })
+    fireEvent.click(screen.getByRole("button", { name: "Negative Value and Axis..." }))
+    fireEvent.click(screen.getByRole("radio", { name: "Apply same fill color as positive bar" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Cell midpoint" }))
+    ok()
+    ok()
+    expect(c.sheet.conditional[0].rule).toEqual({
+      kind: "dataBar",
+      min: { type: "automatic" },
+      max: { type: "automatic" },
+      color: "#638EC6",
+      gradient: false,
+      border: null,
+      showValue: false,
+      negative: "same",
+      axis: "middle",
+    })
+    const look = c.cfAt(0, 0)
+    expect(look?.hideValue).toBe(true)
+    expect(look?.bar).toMatchObject({ axis: 0.5, negative: true, color: "#638EC6" })
+  })
+
+  it("icon sets: style, the rule per icon (> or >=), reversed and icon only", () => {
+    const c = setup({ A1: "50", A2: "80", A3: "20" })
+    c.setSelection(selectRange(parseRange("A1:A3")!))
+    render(<NewRuleDialog controller={c} start="values:icons" onClose={() => {}} />)
+    fireEvent.change(screen.getByRole("combobox", { name: "Icon Style" }), { target: { value: "3Arrows" } })
+    // The top icon's row first: >= 67 Percent; then < 67 and >= 33.
+    expect((screen.getByRole("textbox", { name: "Icon 1 value" }) as HTMLInputElement).value).toBe("67")
+    fireEvent.change(screen.getByRole("combobox", { name: "Icon 1 type" }), { target: { value: "num" } })
+    fireEvent.change(screen.getByRole("textbox", { name: "Icon 1 value" }), { target: { value: "50" } })
+    fireEvent.change(screen.getByRole("combobox", { name: "Icon 1 operator" }), { target: { value: ">" } })
+    expect(screen.getByText("when <= 50 and")).toBeTruthy()
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show Icon Only" }))
+    ok()
+    const rule = c.sheet.conditional[0].rule
+    expect(rule).toMatchObject({ kind: "iconSet", set: "3Arrows", showValue: false, reverse: false })
+    expect(rule.kind === "iconSet" && rule.thresholds[1]).toEqual({ type: "num", value: "50", gte: false })
+  })
+
+  it("Manage Rules › Edit Rule opens the rule as it is and keeps the change", () => {
+    const c = setup()
+    c.conditional.add({ kind: "cellIs", operator: "greaterThan", values: ["5"], style: { fill: "#FFC7CE" } })
+    c.conditional.iconSet("3Flags")
+    render(<ManageRulesDialog controller={c} onClose={() => {}} />)
+    const rows = screen.getAllByRole("row").slice(1)
+    fireEvent.click(rows[1])
+    fireEvent.click(screen.getByRole("button", { name: "Edit Rule..." }))
+    expect(screen.getByText("Edit Formatting Rule")).toBeTruthy()
+    expect((screen.getByRole("textbox", { name: "Value" }) as HTMLInputElement).value).toBe("5")
+    fireEvent.change(screen.getByRole("textbox", { name: "Value" }), { target: { value: "8" } })
+    ok()
+    fireEvent.doubleClick(screen.getAllByRole("row")[1])
+    expect((screen.getByRole("combobox", { name: "Icon Style" }) as HTMLSelectElement).value).toBe("3Flags")
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" }).at(-1)!)
+    ok()
+    expect(c.sheet.conditional.map((e) => e.rule.kind)).toEqual(["iconSet", "cellIs"])
+    expect(c.sheet.conditional[1].rule).toMatchObject({ values: ["8"] })
+  })
+})

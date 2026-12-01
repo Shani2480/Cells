@@ -828,9 +828,10 @@ function threshold(n: XNode): CFThreshold {
           ? "max"
           : "num"
   ) as CFThreshold["type"]
+  const gte = at(n, "gte") === "0" ? { gte: false as const } : {}
   return value !== undefined && t !== "min" && t !== "max"
-    ? { type: t, value: t === "formula" ? formulaFromFile(value).slice(1) : value }
-    : { type: t }
+    ? { type: t, value: t === "formula" ? formulaFromFile(value).slice(1) : value, ...gte }
+    : { type: t, ...gte }
 }
 
 function readRule(
@@ -907,6 +908,7 @@ function readRule(
         max: cfvos[1] ? threshold(cfvos[1]) : { type: "max" },
         ...(cfColor(kid(db, "color"), styles) ?? { color: "#638EC6" }),
         gradient: true,
+        ...(at(db, "showValue") === "0" ? { showValue: false as const } : {}),
       }
       // Excel 2010's settings, in extLst under the rule's id; without them the bar is Excel 2007's (no border or axis).
       const id = kid(kid(kid(r, "extLst"), "ext"), "id")?.text.trim()

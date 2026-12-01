@@ -302,3 +302,50 @@ describe("text links (connections and query tables)", () => {
     expect(rels2.match(/relationships\/hyperlink"/g)).toHaveLength(4)
   })
 })
+
+describe("conditional formatting: Show Bar Only and an icon's > or >=", () => {
+  it("survive saving and opening again, as Excel writes them", async () => {
+    const wb = new Workbook()
+    const range = { r0: 0, c0: 0, r1: 9, c1: 0 }
+    wb.sheets[0].conditional = [
+      {
+        id: 1,
+        ranges: [range],
+        stopIfTrue: false,
+        rule: {
+          kind: "dataBar",
+          min: { type: "automatic" },
+          max: { type: "automatic" },
+          color: "#638EC6",
+          gradient: false,
+          border: null,
+          negative: { color: "#FF0000" },
+          showValue: false,
+        },
+      },
+      {
+        id: 2,
+        ranges: [range],
+        stopIfTrue: false,
+        rule: {
+          kind: "iconSet",
+          set: "3Arrows",
+          reverse: false,
+          showValue: true,
+          thresholds: [
+            { type: "percent", value: "33" },
+            { type: "num", value: "50", gte: false },
+          ],
+        },
+      },
+    ]
+    const bytes = await saveXlsx(wb, { now: new Date(Date.UTC(2026, 0, 1)) })
+    const xml = new TextDecoder().decode(
+      (await readZip(bytes)).find((e) => e.name === "xl/worksheets/sheet1.xml")!.data,
+    )
+    expect(xml).toContain('<dataBar showValue="0">')
+    expect(xml).toContain('<cfvo type="num" val="50" gte="0"/>')
+    const back = (await openXlsx(bytes, "Book1.xlsx")).workbook.sheets[0].conditional
+    expect(back.map((e) => e.rule)).toEqual(wb.sheets[0].conditional.map((e) => e.rule))
+  })
+})

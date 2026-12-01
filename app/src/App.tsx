@@ -1245,7 +1245,7 @@ function WorkbookWindow({
     else if (kind === "pivotFilterConnections") setDialog({ kind: "slicerConnections" })
     else if (kind === "sparklineAxis" && (arg === "min" || arg === "max")) setDialog({ kind, which: arg })
     else if (kind === "cf" && isQuickKind(arg)) setDialog({ kind: "cfQuick", quick: arg })
-    else if (kind === "cfNew") setDialog({ kind: "cfNew", start: arg ?? "contains" })
+    else if (kind === "cfNew") setDialog({ kind: "cfNew", start: name.slice("cfNew:".length) || "contains" })
     else if (kind === "cfManage") setDialog({ kind: "cfManage" })
     else if (kind === "ai" && (arg === "formula" || arg === "explain" || arg === "chart" || arg === "summary"))
       setDialog({ kind: "ai", tool: arg })

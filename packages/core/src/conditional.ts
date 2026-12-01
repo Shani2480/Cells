@@ -58,6 +58,8 @@ export type TimePeriod =
 export type CFThreshold = {
   type: "min" | "max" | "num" | "percent" | "percentile" | "formula" | "automatic"
   value?: string
+  /** Icon sets: false when a value must be greater than the threshold (">"), not greater or equal (">="). */
+  gte?: false
 }
 
 export type IconSetName =
@@ -97,6 +99,8 @@ export type CFRule =
       /** Where the axis goes: automatic (at zero, when there are negative numbers), the cell's middle, or none. */
       axis?: "automatic" | "middle" | "none"
       axisColor?: CFColor
+      /** Show Bar Only: false hides the number (Excel's showValue="0"). */
+      showValue?: false
     } & CFColor)
   | { kind: "iconSet"; set: IconSetName; reverse: boolean; thresholds: CFThreshold[]; showValue: boolean }
 
@@ -125,7 +129,7 @@ export type CFResult = {
     axisColor: string
   }
   icon?: { set: IconSetName; index: number; count: number }
-  /** The icon set hides the number. */
+  /** The icon set (Show Icon Only) or data bar (Show Bar Only) hides the number. */
   hideValue?: boolean
 }
 
@@ -412,10 +416,13 @@ export class ConditionalEval {
         result.style = { ...hit.style, ...result.style }
       }
       if (hit.fill && result.fill === undefined) result.fill = hit.fill
-      if (hit.bar && !result.bar) result.bar = hit.bar
+      if (hit.bar && !result.bar) {
+        result.bar = hit.bar
+        if (hit.hideValue) result.hideValue = true
+      }
       if (hit.icon && !result.icon) {
         result.icon = hit.icon
-        result.hideValue = hit.hideValue
+        if (hit.hideValue) result.hideValue = true
       }
       if (e.stopIfTrue) break
     }
@@ -594,7 +601,8 @@ export class ConditionalEval {
           border: border && negative ? negativeColor : border,
           axisColor: rule.axisColor?.color ?? "#000000",
         })
-        if (hi <= lo) return { bar: { start: 0, end: value > lo ? 1 : 0, axis: null, ...look(false) } }
+        const hideValue = rule.showValue === false ? { hideValue: true } : {}
+        if (hi <= lo) return { bar: { start: 0, end: value > lo ? 1 : 0, axis: null, ...look(false) }, ...hideValue }
         const v = Math.min(hi, Math.max(lo, value))
         const axisAt = rule.axis ?? "automatic"
         if (axisAt === "middle" || (axisAt === "automatic" && lo < 0 && hi > 0)) {
@@ -603,11 +611,17 @@ export class ConditionalEval {
           const axis = axisAt === "middle" ? 0.5 : -lo / (hi - lo)
           const at = axisAt === "middle" ? 0.5 + v / (2 * reach || 1) : (v - lo) / (hi - lo)
           const negative = v < 0
-          return { bar: { start: negative ? at : axis, end: negative ? axis : at, axis, ...look(negative) } }
+          return {
+            bar: { start: negative ? at : axis, end: negative ? axis : at, axis, ...look(negative) },
+            ...hideValue,
+          }
         }
         // With no axis, a negative number's bar runs from the left too, in the negative bars' colour.
         const below = v < 0 && rule.axis === "none"
-        return { bar: { start: 0, end: (v - lo) / (hi - lo), axis: null, ...look(below), negative: false } }
+        return {
+          bar: { start: 0, end: (v - lo) / (hi - lo), axis: null, ...look(below), negative: false },
+          ...hideValue,
+        }
       }
       case "iconSet": {
         if (!isNumber(value)) return null
@@ -615,7 +629,8 @@ export class ConditionalEval {
         const count = ICON_SETS[rule.set]
         let index = 0
         rule.thresholds.forEach((t) => {
-          if (value >= this.threshold(t, s, e, s.min)) index++
+          const at = this.threshold(t, s, e, s.min)
+          if (t.gte === false ? value > at : value >= at) index++
         })
         index = Math.min(count - 1, index)
         if (rule.reverse) index = count - 1 - index
