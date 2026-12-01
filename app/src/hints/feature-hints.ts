@@ -16,12 +16,15 @@ export type FeatureHint = {
   needs?: "builtin-ai" | "updates"
 }
 
+/** The systems the built-in engine runs on (src-tauri/src/local_ai.rs); a phone or tablet can't start it. */
+const DESKTOPS = ["linux", "windows", "macos"]
+
 /** Whether this copy of Cells has a feature a hint `needs`. */
 export function hasFeature(
   platform: { os: string; ai?: { local?: unknown }; updates?: unknown },
   need: FeatureHint["needs"],
 ): boolean {
-  if (need === "builtin-ai") return !!platform.ai?.local && platform.os === "linux"
+  if (need === "builtin-ai") return !!platform.ai?.local && DESKTOPS.includes(platform.os)
   if (need === "updates") return !!platform.updates
   return true
 }

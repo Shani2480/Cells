@@ -38,14 +38,20 @@ Code: `app/src/ai/prompts.ts` (requests and reading replies), `app/src/ai/AiDial
   one is saved.
 - **Requests** go from Rust (`ai_generate`, streamed as `ai-chunk` events, `ai_cancel` stops one). Ollama only on this
   computer; an OpenAI-compatible endpoint (LM Studio) over https, or http on this computer or the local network.
-- **Built-in engine** (`builtin`, desktop, Linux for now): Inkspire's, with Inkspire's files
+- **Built-in engine** (`builtin`, Linux, Windows and macOS): Inkspire's, with Inkspire's files
   (`src-tauri/src/local_ai.rs`). Its pinned llama.cpp `llama-server` and the Qwen2.5 models (Small 1.5B, Standard 3B,
   Best quality 7B) download on first use into `<data dir>/com.aiword.app/local-ai`, each checked against its SHA-256,
-  so a model either app downloaded serves both and either can remove it. The Vulkan build runs on a discrete graphics
-  card, the CPU build otherwise. It starts on the first request on a random localhost port, and stops after ten quiet
-  minutes and when Cells closes (a parent-death signal makes sure). Opt-in, offered with its download size in the
-  setup's AI step and File › Options › AI (`LocalAiFields.tsx`); Windows, macOS and Android say it isn't there yet and
-  point to Ollama or a key. A live check with a real model: `CELLS_LIVE_ROOT=/some/folder cargo test --lib
+  so a model either app downloaded serves both and either can remove it. Linux: the Vulkan build on a discrete
+  graphics card, the CPU build otherwise. Windows (x64 and Arm): the Vulkan build where the graphics driver installed
+  Vulkan (`vulkan-1.dll`), the CPU build otherwise; its `.zip` is unpacked by Windows' own `tar.exe`, and it runs
+  without a console window. macOS: one build, on the graphics chip (Metal) on Apple silicon, on the processor on an
+  Intel Mac. A GPU build that won't start leaves `vulkan-failed`, and the CPU build is used from then on. It starts on
+  the first request on a random localhost port, and stops after ten quiet minutes and when Cells closes: on Linux a
+  parent-death signal and on Windows a job object make sure even when Cells is killed; macOS has neither, so Cells
+  notes the engine's process (`engine-cells.pid`) and stops a left-over one the next time it starts it. Opt-in,
+  offered with its download size in the setup's AI step and File › Options › AI (`LocalAiFields.tsx`); Android says
+  why it can't run there (no child processes) and points to a key or a computer on the network. The engine's tests
+  and the live check run on Windows and a Mac in `.github/workflows/engine.yml`. A live check with a real model: `CELLS_LIVE_ROOT=/some/folder cargo test --lib
 live_builtin_engine -- --ignored --nocapture` (downloads a model, a gigabyte or more).
 - **Ink Equation** (Insert › Equation › Ink Equation) reads handwriting on the device, in every build (the browser
   one too): Pix2Text's formula recognizer (MFR 1.5, MIT, a TrOCR encoder/decoder exported to ONNX) run by

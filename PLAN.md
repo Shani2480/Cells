@@ -1009,6 +1009,28 @@ sweep and digital signatures stay for later). In this order, one commit per part
   updater is installed by hand) and hints for the new special features. Done 2026-12-01: hints for the built-in model
   (on Linux only) and for updates (where Cells has them), as a hint may now need a feature only some systems have.
 
+### Phase 12 — The built-in AI engine on Windows and macOS (0.12.0) 🔄
+
+Chosen 2026-12-01 ("built in ai"). The engine of Phase 11 (Inkspire's pinned llama.cpp `llama-server`, the same
+Qwen2.5 models, the same shared folder) on the other two desktops. In this order, one commit per part.
+
+- ✅ 1. The engine on Windows and macOS: the same llama.cpp release's Windows builds (Vulkan where the system has a
+  Vulkan driver, falling back to the processor build when it won't start; x64 and Arm) and macOS builds (Metal on
+  Apple silicon, the processor on Intel), with GitHub's SHA-256 for each. Windows' `.zip` is unpacked with the
+  system's own `tar.exe` (Windows 10 and later; no new library); the engine runs without a console window and in a
+  job object, so it ends when Cells does. macOS has no such link: Cells notes the engine's process and stops a
+  left-over one the next time it starts. The files live in each system's data folder under `com.aiword.app/local-ai`,
+  where Inkspire keeps them. Done 2026-12-01: tests for each system's build, the `.zip` (bsdtar), the job object
+  (Windows) and the left-over engine (macOS), run on GitHub's Windows and Mac machines with the live check
+  (`.github/workflows/engine.yml`); the Windows build checked by hand in the Office VM.
+- ✅ 2. The app on every desktop: the AI settings, the setup's AI step and the hint offer the built-in model on
+  Windows and macOS too ("graphics card", "graphics chip" or "processor"), with tests; checked on Windows in the
+  Office VM (the engine unpacked by `tar.exe`, started with Cells' own arguments, answering a question). The Mac is
+  on docs/verify-list.md. Inkspire's copy of the engine gets the same change (docs/inkspire-todo.md). Done
+  2026-12-01: the engine in the VM answered with `=SUM(A1:A10)`; Cells' own Windows setup and a Mac are on the
+  verify list (I18 in docs/inkspire-todo.md).
+- ⬜ 3. Version 0.12.0 with its release notes and the hint's new wording.
+
 ## 4. Verifying against Excel (all phases)
 
 - **Mechanism:** local, git-ignored tooling like Inkspire's Word renderer: copy files into the Office VM through the

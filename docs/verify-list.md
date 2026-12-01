@@ -225,6 +225,16 @@ Phase 3, added at the end:
       manifest.
 - [ ] On the OnePlus Pad: Ink Equation with the pen, and the same touches at tablet size.
 
+## Phase 12
+
+- [x] Windows' engine in the Office VM (Windows 11, no graphics card but a Vulkan loader, 2026-12-01): the
+      `win-vulkan-x64.zip` downloaded with GitHub's SHA-256, unpacked by `tar.exe`, started with Cells' arguments
+      (ready in 26 s on two cores), answered "Add up A1 to A10" with `=SUM(A1:A10)` in a second.
+- [ ] Cells' own Windows setup: File › Options › AI › Built-in model, Download, ask for a formula; no console window
+      flashes; ending Cells in Task Manager ends `llama-server.exe` too.
+- [ ] A Mac with Apple silicon: the download, "runs on this computer's graphics chip", an answer; after a Force Quit
+      of Cells, the next request stops the old `llama-server` first. An Intel Mac: the processor build.
+
 ## Not built in Phase 1 (noted for later phases)
 
 - Dragging a selection's border to move it (Phase 3, with drag-and-drop).

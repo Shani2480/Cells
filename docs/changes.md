@@ -2,6 +2,21 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — The built-in engine on Windows and macOS (Phase 12, parts 1 and 2)
+
+**Built:** `local_ai.rs` knows the Windows (Vulkan/CPU, x64/Arm) and macOS (Metal on Apple silicon, CPU on Intel)
+builds of the pinned llama.cpp release, with GitHub's SHA-256 sums. Windows: the `.zip` is unpacked by Windows'
+`tar.exe` (no new library), the engine runs without a console window and in a job object that ends it with Cells;
+Vulkan when `vulkan-1.dll` is there, the CPU build after a GPU build fails to start. macOS: Cells notes the engine's
+process and stops a left-over one before starting another. The settings name a Mac's "graphics chip"; the hint and
+Help offer the built-in model on all three desktops.
+
+**Checked:** Rust tests (each build, the zip through bsdtar, the left-over engine; the job object and the Mac's
+clean-up as Windows- and macOS-only tests), compiled for Windows and macOS through a small crate of the
+system-only code (the full app needs the Windows SDK); `.github/workflows/engine.yml` runs the tests and the live
+engine on GitHub's Windows and Mac machines. In the Office VM the Windows engine downloaded, unpacked with `tar.exe`,
+started with Cells' arguments and answered `=SUM(A1:A10)`. **Open:** Cells' own Windows setup and a Mac by hand.
+
 ## 2026-12-01 — 0.11.0 checked on the Pixel
 
 **Fixed:** with no update manifest on GitHub yet (a 404: 0.10.0 came before the updater), Account said Cells

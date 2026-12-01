@@ -1,0 +1,50 @@
+name: Built-in engine
+
+# The built-in AI engine (src-tauri/src/local_ai.rs) on the systems the Linux CI can't be: its tests on Windows and a
+# Mac, then the engine for real with Cells' own code (the release's llama-server and the small model, about 1.2 GB,
+# asked for a formula). Runs when the engine's code changes, or by hand.
+on:
+  push:
+    paths:
+      - src-tauri/src/local_ai.rs
+      - src-tauri/src/ai.rs
+      - src-tauri/Cargo.toml
+      - .github/workflows/engine.yml
+  workflow_dispatch:
+
+jobs:
+  engine:
+    name: Engine on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: src-tauri
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      # tauri::generate_context! embeds the built frontend, so the dist folder must exist.
+      - run: npm ci && npm run build
+        working-directory: .
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: cargo test --lib local_ai
+      - name: The engine for real (Qwen2.5 1.5B)
+        env:
+          CELLS_LIVE_MODEL: qwen2.5-1.5b
+        run: |
+          export CELLS_LIVE_ROOT="$RUNNER_TEMP/local-ai"
+          mkdir -p "$CELLS_LIVE_ROOT"
+          cargo test --lib live_builtin_engine -- --ignored --nocapture
+      - name: The engine's log
+        if: always()
+        run: tail -n 40 "$RUNNER_TEMP/local-ai/engine-live-test.log" || true

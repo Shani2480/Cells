@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { sizeText, useLocalEngine } from "@/ai/local-engine"
 import { LocalAiFields } from "./LocalAiFields"
 
-function fakeEngine(supported = true) {
+function fakeEngine(supported = true, backend: LocalAiStatus["backend"] = "cpu") {
   const state: LocalAiStatus = {
     supported,
-    reason: supported ? "" : "The built-in engine is available on Linux for now.",
-    backend: "cpu",
+    reason: supported ? "" : "There's no build of the built-in engine for this computer.",
+    backend,
     engineInstalled: false,
     engineSize: 17_711_083,
     models: [
@@ -62,7 +62,23 @@ describe("the built-in model in File › Options › AI", () => {
   it("says why where there's no engine build", async () => {
     const { port } = fakeEngine(false)
     render(<LocalAiFields port={port} model="" disabled={false} onModel={() => undefined} />)
-    expect(await screen.findByText(/available on Linux for now/)).toBeTruthy()
+    expect(await screen.findByText(/no build of the built-in engine/)).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull()
+  })
+
+  it("names where the model runs: a Mac's graphics chip, a PC's graphics card", async () => {
+    for (const [backend, device] of [
+      ["metal", "graphics chip"],
+      ["vulkan", "graphics card"],
+    ] as const) {
+      const { port } = fakeEngine(true, backend)
+      const status = await port.status()
+      status.engineInstalled = true
+      status.models[1]!.installed = true
+      port.status = async () => status
+      const { unmount } = render(<LocalAiFields port={port} model="" disabled={false} onModel={() => undefined} />)
+      expect(await screen.findByText(new RegExp(`runs on this computer's ${device}`))).toBeTruthy()
+      unmount()
+    }
   })
 })

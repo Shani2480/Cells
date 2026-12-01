@@ -986,10 +986,8 @@ mod tests {
                 .await
                 .unwrap();
         });
-        let backend = local_ai::pick_backend(
-            local_ai::vulkan_available(),
-            root.join("vulkan-failed").exists(),
-        );
+        let backend =
+            local_ai::pick_backend(local_ai::gpu_backend(), root.join("vulkan-failed").exists());
         let server = local_ai::find_server(&local_ai::engine_dir(&root, backend)).unwrap();
         let keep = std::env::var("CELLS_LIVE_KEEP").is_ok();
         let port = if keep {

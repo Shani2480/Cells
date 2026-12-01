@@ -61,6 +61,11 @@ features = ["windows-native"]
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 tauri-plugin-updater = "2"
 
+# The built-in engine ends with Cells: a job object (src/local_ai.rs). Already in the build through Tauri; these are
+# the parts Cells uses.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
 [target.'cfg(unix)'.dependencies]
 # The engine must not outlive the app (a parent-death signal, src/local_ai.rs).
 libc = "0.2"

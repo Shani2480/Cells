@@ -180,8 +180,8 @@ export type LocalAiStatus = {
   /** False where there's no build of the engine; `reason` says so. */
   supported: boolean
   reason: string
-  /** The build used: "vulkan" on a discrete graphics card, "cpu" otherwise. */
-  backend: "vulkan" | "cpu"
+  /** The build used: "vulkan" on a graphics card (Linux, Windows), "metal" on Apple silicon, "cpu" otherwise. */
+  backend: "vulkan" | "metal" | "cpu"
   engineInstalled: boolean
   /** The engine download's size in bytes (when it isn't there yet). */
   engineSize: number

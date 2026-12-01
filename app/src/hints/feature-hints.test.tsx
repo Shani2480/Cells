@@ -33,6 +33,7 @@ describe("feature hints", () => {
   it("a feature only some systems have is hinted only there", () => {
     const linux = { os: "linux", ai: { local: {} }, updates: {} }
     expect(hasFeature(linux, "builtin-ai") && hasFeature(linux, "updates")).toBe(true)
+    for (const os of ["windows", "macos"]) expect(hasFeature({ os, ai: { local: {} } }, "builtin-ai")).toBe(true)
     // Android has the engine's commands but can't run it; a browser has no updates.
     expect(hasFeature({ os: "android", ai: { local: {} }, updates: {} }, "builtin-ai")).toBe(false)
     expect(hasFeature({ os: "web", ai: {} }, "updates")).toBe(false)

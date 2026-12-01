@@ -83,3 +83,9 @@ Work for the **Inkspire** project, not this repo. Collected here so it can be pi
       Insert › Equation › Ink Equation could share the same download (pinned files and hashes in
       `model-files.ts`) and the opt-in `apps.cells.inkEquation` (an `apps.inkspire.inkEquation` of its own, or a
       shared key).
+- [ ] I18. **The built-in engine on Windows and macOS.** Cells' `src-tauri/src/local_ai.rs` (Inkspire's file, kept the
+      same) now has the Windows (Vulkan/CPU, x64/Arm, `.zip` unpacked by Windows' `tar.exe`, no console window, a job
+      object that ends the engine with the app) and macOS builds (Metal on Apple silicon, CPU on Intel, a pid file
+      `engine-<app>.pid` to stop a left-over engine). Copy it over (the pid file name per app), and let Inkspire's
+      settings offer the built-in model on those systems. The shared folder and the `vulkan-failed` marker are
+      unchanged, so both apps keep using each other's downloads.

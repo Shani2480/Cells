@@ -1,6 +1,13 @@
-import type { LocalAiPort } from "@cells/platform"
+import type { LocalAiPort, LocalAiStatus } from "@cells/platform"
 import { useEffect, useId } from "react"
 import { installLocalModel, refreshLocalEngine, removeLocalModel, sizeText, useLocalEngine } from "@/ai/local-engine"
+
+/** Where the engine runs, by its build: a PC's graphics card, a Mac's graphics chip, or the processor. */
+const DEVICE: Record<LocalAiStatus["backend"], string> = {
+  vulkan: "graphics card",
+  metal: "graphics chip",
+  cpu: "processor",
+}
 
 /**
  * The built-in model's part of File › Options › AI (and the setup's AI step): which of Inkspire's models, whether
@@ -31,7 +38,7 @@ export function LocalAiFields({
   const chosen = status.models.find((m) => m.id === model) ?? status.models.find((m) => m.default) ?? status.models[0]
   const ready = !!chosen && chosen.installed && status.engineInstalled
   const download = (chosen?.size ?? 0) + (status.engineInstalled ? 0 : status.engineSize)
-  const device = status.backend === "vulkan" ? "graphics card" : "processor"
+  const device = DEVICE[status.backend]
 
   return (
     <div className="local-ai">

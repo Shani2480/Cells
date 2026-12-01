@@ -1,7 +1,8 @@
 //! The built-in engine, Inkspire's (`src-tauri/src/local_ai.rs` there, kept the same here): a pinned llama.cpp
 //! `llama-server` and a small instruction-tuned model, both downloaded on first use (nothing is bundled in the
-//! installer), checked against pinned SHA-256 sums, and run as a child process on a random localhost port. The Vulkan
-//! build is used when the machine has a real Vulkan GPU, the CPU build otherwise. Cells talks to it as it talks to any
+//! installer), checked against pinned SHA-256 sums, and run as a child process on a random localhost port. On Linux and
+//! Windows the Vulkan build is used when the machine has a real Vulkan GPU, the CPU build otherwise; on a Mac with
+//! Apple silicon the build runs on the graphics chip (Metal), on an Intel Mac on the processor. Cells talks to it as it talks to any
 //! OpenAI-compatible endpoint (see `ai.rs`). It stops after a quiet spell and when the app closes.
 //!
 //! The files are Inkspire's: they live in Inkspire's data folder (`com.aiword.app/local-ai`), so a model either app
@@ -24,6 +25,7 @@ pub const ENGINE_TAG: &str = "b11564";
 #[serde(rename_all = "lowercase")]
 pub enum Backend {
     Vulkan,
+    Metal,
     Cpu,
 }
 
@@ -31,12 +33,15 @@ impl Backend {
     fn name(self) -> &'static str {
         match self {
             Backend::Vulkan => "vulkan",
+            Backend::Metal => "metal",
             Backend::Cpu => "cpu",
         }
     }
 }
 
 pub struct EngineAsset {
+    /// `std::env::consts::OS`: "linux", "windows" or "macos".
+    pub os: &'static str,
     pub arch: &'static str,
     pub backend: Backend,
     pub file: &'static str,
@@ -44,9 +49,11 @@ pub struct EngineAsset {
     pub size: u64,
 }
 
-/// The Linux builds of the pinned release, with the sums GitHub lists for them.
-pub const ENGINE_ASSETS: [EngineAsset; 4] = [
+/// The builds of the pinned release, with the sums GitHub lists for them. Apple silicon's build has Metal and the
+/// processor in one: its CPU entry is the same file, run without GPU layers.
+pub const ENGINE_ASSETS: [EngineAsset; 11] = [
     EngineAsset {
+        os: "linux",
         arch: "x86_64",
         backend: Backend::Vulkan,
         file: "llama-b11564-bin-ubuntu-vulkan-x64.tar.gz",
@@ -54,6 +61,7 @@ pub const ENGINE_ASSETS: [EngineAsset; 4] = [
         size: 30_273_863,
     },
     EngineAsset {
+        os: "linux",
         arch: "x86_64",
         backend: Backend::Cpu,
         file: "llama-b11564-bin-ubuntu-x64.tar.gz",
@@ -61,6 +69,7 @@ pub const ENGINE_ASSETS: [EngineAsset; 4] = [
         size: 17_711_083,
     },
     EngineAsset {
+        os: "linux",
         arch: "aarch64",
         backend: Backend::Vulkan,
         file: "llama-b11564-bin-ubuntu-vulkan-arm64.tar.gz",
@@ -68,11 +77,68 @@ pub const ENGINE_ASSETS: [EngineAsset; 4] = [
         size: 24_051_282,
     },
     EngineAsset {
+        os: "linux",
         arch: "aarch64",
         backend: Backend::Cpu,
         file: "llama-b11564-bin-ubuntu-arm64.tar.gz",
         sha256: "92a42da53d621c1650465b73bf4fcdcdb90e656aa9997d2590a6206b27619932",
         size: 13_828_290,
+    },
+    EngineAsset {
+        os: "windows",
+        arch: "x86_64",
+        backend: Backend::Vulkan,
+        file: "llama-b11564-bin-win-vulkan-x64.zip",
+        sha256: "1a1b260a2240a12cac7a94590fa88d06ae25d349db9d556e9c2503f7d22e29a2",
+        size: 32_084_362,
+    },
+    EngineAsset {
+        os: "windows",
+        arch: "x86_64",
+        backend: Backend::Cpu,
+        file: "llama-b11564-bin-win-cpu-x64.zip",
+        sha256: "d2cf631bd9ae31ca6426a691d42d37de2f9ac2985d687ed651b1f45013b23af8",
+        size: 19_501_292,
+    },
+    EngineAsset {
+        os: "windows",
+        arch: "aarch64",
+        backend: Backend::Vulkan,
+        file: "llama-b11564-bin-win-vulkan-arm64.zip",
+        sha256: "8c9d3588f195f4607a6719f8127deaaad9d56cb91ebe0eb9059ded6977104489",
+        size: 24_677_903,
+    },
+    EngineAsset {
+        os: "windows",
+        arch: "aarch64",
+        backend: Backend::Cpu,
+        file: "llama-b11564-bin-win-cpu-arm64.zip",
+        sha256: "c3b4d911b859ecef877289d61e280461a3f194a290e819deb93eef3b096d2884",
+        size: 12_371_592,
+    },
+    EngineAsset {
+        os: "macos",
+        arch: "aarch64",
+        backend: Backend::Metal,
+        file: "llama-b11564-bin-macos-arm64.tar.gz",
+        sha256: "fa7897448562888373f1c4d393dc860da78873e0fbc230fd17312e0e972af844",
+        size: 12_105_541,
+    },
+    EngineAsset {
+        os: "macos",
+        arch: "aarch64",
+        backend: Backend::Cpu,
+        file: "llama-b11564-bin-macos-arm64.tar.gz",
+        sha256: "fa7897448562888373f1c4d393dc860da78873e0fbc230fd17312e0e972af844",
+        size: 12_105_541,
+    },
+    EngineAsset {
+        os: "macos",
+        arch: "x86_64",
+        backend: Backend::Cpu,
+        file: "llama-b11564-bin-macos-x64.tar.gz",
+        sha256: "64489d9ef02d7b0fc40dce0fc26b9286f52d514e96ea60a8b7c50af6ad425a39",
+        size: 11_597_000,
     },
 ];
 
@@ -135,10 +201,15 @@ pub fn model_by_id(id: Option<&str>) -> Result<&'static ModelInfo, String> {
         .ok_or_else(|| "Choose one of the built-in models.".to_string())
 }
 
+/// This system's build for `arch` and `backend`.
 pub fn engine_asset(arch: &str, backend: Backend) -> Option<&'static EngineAsset> {
+    engine_asset_for(std::env::consts::OS, arch, backend)
+}
+
+pub fn engine_asset_for(os: &str, arch: &str, backend: Backend) -> Option<&'static EngineAsset> {
     ENGINE_ASSETS
         .iter()
-        .find(|asset| asset.arch == arch && asset.backend == backend)
+        .find(|asset| asset.os == os && asset.arch == arch && asset.backend == backend)
 }
 
 /// Android lets no app start a program of its own, so the engine can't run on a phone or tablet.
@@ -147,12 +218,16 @@ const ANDROID_REASON: &str = "A phone or tablet can't run the built-in model: An
 Use an AI service with a key, or LM Studio (a compatible endpoint) on a computer on your network.";
 
 fn supported_here() -> Result<&'static str, String> {
-    if cfg!(target_os = "linux") && matches!(std::env::consts::ARCH, "x86_64" | "aarch64") {
-        Ok(std::env::consts::ARCH)
-    } else if cfg!(target_os = "android") {
+    supported_on(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn supported_on(os: &str, arch: &'static str) -> Result<&'static str, String> {
+    if os == "android" {
         Err(ANDROID_REASON.to_string())
+    } else if engine_asset_for(os, arch, Backend::Cpu).is_some() {
+        Ok(arch)
     } else {
-        Err("The built-in engine is available on Linux for now. Use Ollama, a compatible endpoint or a cloud key here."
+        Err("There's no build of the built-in engine for this computer. Use Ollama, a compatible endpoint or a cloud key here."
             .to_string())
     }
 }
@@ -241,12 +316,36 @@ pub fn vulkan_available() -> bool {
     vulkan_available_in(&libs, &icds, Path::new("/sys/class/drm"))
 }
 
-/// The build to use: Vulkan when the GPU is there and it has not already failed to start here, else the CPU build.
-pub fn pick_backend(vulkan: bool, vulkan_failed: bool) -> Backend {
-    if vulkan && !vulkan_failed {
-        Backend::Vulkan
+/// Windows: the Vulkan loader the graphics driver installs. llama.cpp's Vulkan build needs it; without a GPU driver
+/// it isn't there. Integrated graphics are used too (Windows has no quick way to tell them apart): if that build
+/// won't start, `failed_marker` switches to the processor build.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn windows_vulkan_available() -> bool {
+    system32().join("vulkan-1.dll").exists()
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn system32() -> PathBuf {
+    let system = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+    PathBuf::from(system).join("System32")
+}
+
+/// The GPU build this computer can use, if any: Vulkan on Linux (a discrete GPU) and Windows, Metal on Apple silicon.
+pub fn gpu_backend() -> Option<Backend> {
+    if cfg!(target_os = "macos") {
+        (std::env::consts::ARCH == "aarch64").then_some(Backend::Metal)
+    } else if cfg!(windows) {
+        windows_vulkan_available().then_some(Backend::Vulkan)
     } else {
-        Backend::Cpu
+        vulkan_available().then_some(Backend::Vulkan)
+    }
+}
+
+/// The build to use: the GPU build when there is one and it has not already failed to start here, else the CPU build.
+pub fn pick_backend(gpu: Option<Backend>, gpu_failed: bool) -> Backend {
+    match gpu {
+        Some(backend) if !gpu_failed => backend,
+        _ => Backend::Cpu,
     }
 }
 
@@ -275,16 +374,24 @@ pub fn models_dir(root: &Path) -> PathBuf {
     root.join("models")
 }
 
+/// Written when the GPU build would not start here (the name is Inkspire's, from when Vulkan was the only GPU build).
 fn failed_marker(root: &Path) -> PathBuf {
     root.join("vulkan-failed")
 }
+
+/// The server's file name in the release archives.
+pub const SERVER_FILE: &str = if cfg!(windows) {
+    "llama-server.exe"
+} else {
+    "llama-server"
+};
 
 /// `llama-server` somewhere under the engine folder (the archive's own folder layout is not relied on).
 pub fn find_server(dir: &Path) -> Option<PathBuf> {
     fn walk(dir: &Path, depth: u32) -> Option<PathBuf> {
         for entry in std::fs::read_dir(dir).ok()?.flatten() {
             let path = entry.path();
-            if path.is_file() && path.file_name().is_some_and(|name| name == "llama-server") {
+            if path.is_file() && path.file_name().is_some_and(|name| name == SERVER_FILE) {
                 return Some(path);
             }
             if depth > 0
@@ -317,6 +424,7 @@ pub struct LocalStatus {
     supported: bool,
     reason: String,
     backend: Backend,
+    /// Whether a GPU build can be used here (named for Vulkan, the first one).
     vulkan: bool,
     engine_installed: bool,
     engine_size: u64,
@@ -330,8 +438,9 @@ pub struct LocalStatus {
 pub async fn local_ai_status(app: tauri::AppHandle) -> Result<LocalStatus, String> {
     let root = root(&app)?;
     let supported = supported_here();
-    let vulkan = supported.is_ok() && vulkan_available();
-    let backend = pick_backend(vulkan, failed_marker(&root).exists());
+    let gpu = supported.as_ref().ok().and(gpu_backend());
+    let vulkan = gpu.is_some();
+    let backend = pick_backend(gpu, failed_marker(&root).exists());
     let arch = supported.clone().unwrap_or("x86_64");
     let asset = engine_asset(arch, backend);
     let engine_installed = supported.is_ok() && find_server(&engine_dir(&root, backend)).is_some();
@@ -524,12 +633,16 @@ pub fn extract_engine(archive: &Path, dest: &Path) -> Result<PathBuf, String> {
     let staging = dest.with_extension("tmp");
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging).map_err(|_| "Could not unpack the engine.".to_string())?;
-    let file = std::fs::File::open(archive)
-        .map_err(|_| "Could not open the engine download.".to_string())?;
-    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
-    tar.set_preserve_permissions(true);
-    tar.unpack(&staging)
-        .map_err(|_| "Could not unpack the engine.".to_string())?;
+    if archive.extension().is_some_and(|ext| ext == "zip") {
+        unzip(archive, &staging)?;
+    } else {
+        let file = std::fs::File::open(archive)
+            .map_err(|_| "Could not open the engine download.".to_string())?;
+        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+        tar.set_preserve_permissions(true);
+        tar.unpack(&staging)
+            .map_err(|_| "Could not unpack the engine.".to_string())?;
+    }
     let _ = std::fs::remove_dir_all(dest);
     std::fs::rename(&staging, dest).map_err(|_| "Could not install the engine.".to_string())?;
     let server = find_server(dest)
@@ -540,6 +653,41 @@ pub fn extract_engine(archive: &Path, dest: &Path) -> Result<PathBuf, String> {
         let _ = std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755));
     }
     Ok(server)
+}
+
+/// Windows: start a program without a console window.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// The program that unpacks the Windows builds' `.zip`: Windows' own `tar.exe` (bsdtar, there since Windows 10 1803),
+/// so Cells needs no zip library; bsdtar elsewhere (the tests).
+fn unzip_tool() -> PathBuf {
+    if cfg!(windows) {
+        system32().join("tar.exe")
+    } else {
+        PathBuf::from("bsdtar")
+    }
+}
+
+fn unzip(archive: &Path, dest: &Path) -> Result<(), String> {
+    let mut command = std::process::Command::new(unzip_tool());
+    command
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    match command.status() {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err("Could not unpack the engine.".to_string()),
+    }
 }
 
 #[tauri::command]
@@ -586,7 +734,7 @@ pub async fn install_into(
     model: &'static ModelInfo,
     emit: &(dyn Fn(&'static str, &str, u64, u64) + Sync),
 ) -> Result<(), String> {
-    let backend = pick_backend(vulkan_available(), failed_marker(root).exists());
+    let backend = pick_backend(gpu_backend(), failed_marker(root).exists());
     let asset = engine_asset(arch, backend)
         .ok_or_else(|| "No engine build for this computer.".to_string())?;
 
@@ -645,7 +793,7 @@ pub fn remove_files(root: &Path, model: &ModelInfo, engine: bool) -> Result<(), 
         }
     }
     if engine {
-        for backend in [Backend::Vulkan, Backend::Cpu] {
+        for backend in [Backend::Vulkan, Backend::Metal, Backend::Cpu] {
             let dir = engine_dir(root, backend);
             if dir.exists() {
                 std::fs::remove_dir_all(&dir)
@@ -684,6 +832,8 @@ pub async fn local_ai_remove(
 
 struct Running {
     child: tokio::process::Child,
+    /// The shared folder, where the engine's process is noted.
+    root: PathBuf,
     port: u16,
     model: &'static str,
 }
@@ -731,8 +881,13 @@ pub fn server_args(model: &Path, context: u32, port: u16, backend: Backend) -> V
         "--alias".into(),
         "local".into(),
     ];
-    if backend == Backend::Vulkan {
-        args.extend(["-ngl".to_string(), "99".to_string()]);
+    match backend {
+        Backend::Vulkan | Backend::Metal => args.extend(["-ngl".to_string(), "99".to_string()]),
+        // Apple silicon's build has Metal too: there the CPU build is the same program with no layers on the GPU.
+        Backend::Cpu if cfg!(target_os = "macos") => {
+            args.extend(["-ngl".to_string(), "0".to_string()])
+        }
+        Backend::Cpu => {}
     }
     args
 }
@@ -763,7 +918,7 @@ pub async fn ensure_running(
     if !file_has_size(&model_path, model.size) {
         return Err("Download the built-in model first (File › Options › AI).".into());
     }
-    let backend = pick_backend(vulkan_available(), failed_marker(&root).exists());
+    let backend = pick_backend(gpu_backend(), failed_marker(&root).exists());
     let _ = engine_asset(arch, backend)
         .ok_or_else(|| "No engine build for this computer.".to_string())?;
     let server = find_server(&engine_dir(&root, backend))
@@ -783,22 +938,36 @@ pub async fn ensure_running(
         .stdout(log)
         .stderr(log_copy)
         .kill_on_drop(true);
+    // Windows finds the engine's DLLs beside it, macOS through the server's own @loader_path; Linux needs telling.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     if let Some(dir) = server.parent() {
         let existing = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
         command.env("LD_LIBRARY_PATH", format!("{}:{existing}", dir.display()));
     }
-    // prctl is Linux's own (macOS is Unix but has no parent-death signal); the engine runs only on Linux.
+    // The engine must not outlive the app, even if the app is killed. Linux: a parent-death signal (prctl is Linux's
+    // own). Windows: a job object that ends its programs when Cells' handle to it closes (`windows_job`). macOS has
+    // neither: Cells notes the engine's process and stops one left over the next time (`stop_left_over`).
     #[cfg(any(target_os = "linux", target_os = "android"))]
     unsafe {
-        // The engine must not outlive the app, even if the app is killed.
         command.pre_exec(|| {
             libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
             Ok(())
         });
     }
+    #[cfg(windows)]
+    command.creation_flags(CREATE_NO_WINDOW);
+    #[cfg(target_os = "macos")]
+    stop_left_over(&root);
     let mut child = command
         .spawn()
         .map_err(|_| "The engine could not be started. Try downloading it again.".to_string())?;
+    #[cfg(windows)]
+    if let Some(handle) = child.raw_handle() {
+        windows_job::adopt(handle);
+    }
+    if let Some(pid) = child.id() {
+        let _ = std::fs::write(pid_file(&root), pid.to_string());
+    }
 
     let health = format!("http://127.0.0.1:{port}/health");
     let started = Instant::now();
@@ -824,6 +993,7 @@ pub async fn ensure_running(
     if !ready {
         let _ = child.start_kill();
         let _ = child.wait().await;
+        let _ = std::fs::remove_file(pid_file(&root));
         let tail = std::fs::read_to_string(root.join("engine.log"))
             .map(|text| {
                 text.lines()
@@ -849,11 +1019,94 @@ pub async fn ensure_running(
 
     *running = Some(Running {
         child,
+        root: root.clone(),
         port,
         model: model.id,
     });
     start_watcher();
     Ok(format!("http://127.0.0.1:{port}/v1"))
+}
+
+/// This app's engine process, noted while it runs (Inkspire may run its own from the same folder).
+fn pid_file(root: &Path) -> PathBuf {
+    root.join("engine-cells.pid")
+}
+
+/// The process noted in `file`, when it is still a `llama-server` (`name_of` gives a process's program name), so a
+/// number reused by another program since is left alone.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn left_over_engine(file: &Path, name_of: impl Fn(u32) -> Option<String>) -> Option<u32> {
+    let pid = std::fs::read_to_string(file)
+        .ok()?
+        .trim()
+        .parse::<u32>()
+        .ok()?;
+    let name = name_of(pid)?;
+    let program = name.trim().rsplit(['/', '\\']).next().unwrap_or_default();
+    (program == SERVER_FILE).then_some(pid)
+}
+
+/// macOS: stops an engine a crashed or killed Cells left running.
+#[cfg(target_os = "macos")]
+fn stop_left_over(root: &Path) {
+    let file = pid_file(root);
+    let found = left_over_engine(&file, |pid| {
+        std::process::Command::new("/bin/ps")
+            .args(["-p", &pid.to_string(), "-o", "comm="])
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+    });
+    if let Some(pid) = found {
+        unsafe {
+            libc::kill(pid as libc::pid_t, libc::SIGKILL);
+        }
+    }
+    let _ = std::fs::remove_file(file);
+}
+
+/// Windows: one job object for the engine, made to end its programs when its last handle closes. Cells never closes
+/// its handle, so Windows closes it, and stops the engine, when Cells ends in any way.
+#[cfg(windows)]
+mod windows_job {
+    use std::sync::OnceLock;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    /// The job's handle, kept as a number (a raw handle is not `Send`); 0 when it could not be made.
+    static JOB: OnceLock<usize> = OnceLock::new();
+
+    /// A new job that ends its programs when its last handle closes; 0 when Windows refuses.
+    pub fn kill_on_close_job() -> usize {
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() {
+                return 0;
+            }
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok = SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            if ok == 0 { 0 } else { job as usize }
+        }
+    }
+
+    pub fn assign(job: usize, process: std::os::windows::io::RawHandle) -> bool {
+        job != 0 && unsafe { AssignProcessToJobObject(job as _, process as _) } != 0
+    }
+
+    /// Puts the engine in Cells' job (made the first time).
+    pub fn adopt(process: std::os::windows::io::RawHandle) {
+        assign(*JOB.get_or_init(kill_on_close_job), process);
+    }
 }
 
 fn start_watcher() {
@@ -877,6 +1130,7 @@ pub async fn stop() {
     if let Some(mut current) = running.take() {
         let _ = current.child.start_kill();
         let _ = current.child.wait().await;
+        let _ = std::fs::remove_file(pid_file(&current.root));
     }
 }
 
@@ -1041,30 +1295,67 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
         touch_file(&models_dir(root), MODELS[0].file);
-        touch_file(&engine_dir(root, Backend::Cpu), "llama-server");
-        touch_file(&engine_dir(root, Backend::Vulkan), "llama-server");
+        for backend in [Backend::Cpu, Backend::Vulkan, Backend::Metal] {
+            touch_file(&engine_dir(root, backend), SERVER_FILE);
+        }
 
         remove_files(root, &MODELS[0], true).unwrap();
 
-        assert!(!engine_dir(root, Backend::Cpu).exists());
-        assert!(!engine_dir(root, Backend::Vulkan).exists());
+        for backend in [Backend::Cpu, Backend::Vulkan, Backend::Metal] {
+            assert!(!engine_dir(root, backend).exists());
+        }
     }
 
     #[test]
     fn the_cpu_build_is_used_without_a_gpu_or_after_the_gpu_build_failed() {
-        assert_eq!(pick_backend(true, false), Backend::Vulkan);
-        assert_eq!(pick_backend(false, false), Backend::Cpu);
-        assert_eq!(pick_backend(true, true), Backend::Cpu);
+        assert_eq!(pick_backend(Some(Backend::Vulkan), false), Backend::Vulkan);
+        assert_eq!(pick_backend(Some(Backend::Metal), false), Backend::Metal);
+        assert_eq!(pick_backend(None, false), Backend::Cpu);
+        assert_eq!(pick_backend(Some(Backend::Vulkan), true), Backend::Cpu);
+        assert_eq!(pick_backend(Some(Backend::Metal), true), Backend::Cpu);
+    }
+
+    #[test]
+    fn every_desktop_has_a_build_and_a_phone_says_why_not() {
+        for os in ["linux", "windows"] {
+            for arch in ["x86_64", "aarch64"] {
+                assert_eq!(supported_on(os, arch), Ok(arch));
+                assert!(engine_asset_for(os, arch, Backend::Vulkan).is_some());
+            }
+        }
+        assert_eq!(supported_on("macos", "aarch64"), Ok("aarch64"));
+        assert_eq!(supported_on("macos", "x86_64"), Ok("x86_64"));
+        // Apple silicon: one download for Metal and the processor; an Intel Mac has the processor build only.
+        assert_eq!(
+            engine_asset_for("macos", "aarch64", Backend::Metal)
+                .unwrap()
+                .file,
+            engine_asset_for("macos", "aarch64", Backend::Cpu)
+                .unwrap()
+                .file
+        );
+        assert!(engine_asset_for("macos", "x86_64", Backend::Metal).is_none());
+        assert!(
+            engine_asset_for("windows", "x86_64", Backend::Vulkan)
+                .unwrap()
+                .file
+                .ends_with(".zip")
+        );
+        assert!(
+            supported_on("android", "aarch64")
+                .unwrap_err()
+                .contains("Android")
+        );
+        assert!(supported_on("freebsd", "x86_64").is_err());
     }
 
     #[test]
     fn every_supported_machine_has_both_builds_and_models_are_known() {
-        for arch in ["x86_64", "aarch64"] {
-            for backend in [Backend::Vulkan, Backend::Cpu] {
-                let asset = engine_asset(arch, backend).unwrap();
-                assert!(asset.file.contains(ENGINE_TAG));
-                assert_eq!(asset.sha256.len(), 64);
-            }
+        for asset in &ENGINE_ASSETS {
+            assert!(asset.file.contains(ENGINE_TAG));
+            assert_eq!(asset.sha256.len(), 64);
+            assert!(asset.size > 1_000_000);
+            assert!(engine_asset_for(asset.os, asset.arch, Backend::Cpu).is_some());
         }
         assert_eq!(model_by_id(None).unwrap().id, DEFAULT_MODEL);
         assert_eq!(model_by_id(Some(" ")).unwrap().id, DEFAULT_MODEL);
@@ -1089,11 +1380,40 @@ mod tests {
         let at = args.iter().position(|arg| arg == "-c").unwrap();
         assert_eq!(args[at + 1], "16384");
         assert!(args.contains(&"5555".to_string()));
-        assert!(!args.contains(&"-ngl".to_string()));
-        assert!(
-            server_args(Path::new("/m/model.gguf"), 16_384, 5555, Backend::Vulkan)
-                .contains(&"-ngl".to_string())
+        assert_eq!(
+            args.contains(&"-ngl".to_string()),
+            cfg!(target_os = "macos")
         );
+        for backend in [Backend::Vulkan, Backend::Metal] {
+            let args = server_args(Path::new("/m/model.gguf"), 16_384, 5555, backend);
+            let at = args.iter().position(|arg| arg == "-ngl").unwrap();
+            assert_eq!(args[at + 1], "99");
+        }
+    }
+
+    #[test]
+    fn only_a_left_over_engine_is_stopped() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = pid_file(dir.path());
+        let engine = format!("/Users/alex/Library/engine/{SERVER_FILE}\n");
+        assert_eq!(left_over_engine(&file, |_| Some(engine.clone())), None);
+        std::fs::write(&file, "4242").unwrap();
+        assert_eq!(
+            left_over_engine(&file, |_| Some(engine.clone())),
+            Some(4242)
+        );
+        assert_eq!(
+            left_over_engine(&file, |_| Some(SERVER_FILE.to_string())),
+            Some(4242)
+        );
+        // The number now belongs to another program, or to nothing.
+        assert_eq!(
+            left_over_engine(&file, |_| Some("/usr/bin/vim".into())),
+            None
+        );
+        assert_eq!(left_over_engine(&file, |_| None), None);
+        std::fs::write(&file, "garbage").unwrap();
+        assert_eq!(left_over_engine(&file, |_| Some(engine.clone())), None);
     }
 
     /// A one-file HTTP server on a random port that honours `Range`, for the download tests.
@@ -1266,20 +1586,20 @@ mod tests {
                 flate2::Compression::fast(),
             ));
             for (name, data) in [
-                ("llama-b1/llama-server", b"#!/bin/sh\n".as_slice()),
-                ("llama-b1/libggml.so", b"lib".as_slice()),
+                (format!("llama-b1/{SERVER_FILE}"), b"#!/bin/sh\n".as_slice()),
+                ("llama-b1/libggml.so".to_string(), b"lib".as_slice()),
             ] {
                 let mut header = tar::Header::new_gnu();
                 header.set_size(data.len() as u64);
                 header.set_mode(0o644);
                 header.set_cksum();
-                builder.append_data(&mut header, name, data).unwrap();
+                builder.append_data(&mut header, &name, data).unwrap();
             }
             builder.into_inner().unwrap().finish().unwrap();
         }
         let dest = dir.path().join("engine-b1-cpu");
         let server = extract_engine(&archive, &dest).unwrap();
-        assert!(server.ends_with("llama-server"));
+        assert!(server.ends_with(SERVER_FILE));
         assert!(server.parent().unwrap().join("libggml.so").exists());
         #[cfg(unix)]
         {
@@ -1289,6 +1609,96 @@ mod tests {
                 0o111
             );
         }
+    }
+
+    /// Windows: the engine is in a job that ends it when the job's last handle closes, as when Cells ends.
+    #[cfg(windows)]
+    #[test]
+    fn closing_the_job_ends_the_engine() {
+        use std::os::windows::io::AsRawHandle;
+        let job = windows_job::kill_on_close_job();
+        assert_ne!(job, 0);
+        let mut child = std::process::Command::new("ping")
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        assert!(windows_job::assign(job, child.as_raw_handle()));
+        assert!(child.try_wait().unwrap().is_none());
+        unsafe {
+            windows_sys::Win32::Foundation::CloseHandle(job as _);
+        }
+        let closed = Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            assert!(closed.elapsed() < Duration::from_secs(5), "still running");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// macOS: an engine left by a Cells that was killed is stopped the next time; another program is left alone.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_left_over_engine_is_stopped_on_a_mac() {
+        let dir = tempfile::tempdir().unwrap();
+        let fake = dir.path().join(SERVER_FILE);
+        std::fs::copy("/bin/sleep", &fake).unwrap();
+        let mut engine = std::process::Command::new(&fake).arg("60").spawn().unwrap();
+        let mut other = std::process::Command::new("/bin/sleep")
+            .arg("60")
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+
+        std::fs::write(pid_file(dir.path()), other.id().to_string()).unwrap();
+        stop_left_over(dir.path());
+        assert!(other.try_wait().unwrap().is_none());
+        assert!(!pid_file(dir.path()).exists());
+
+        std::fs::write(pid_file(dir.path()), engine.id().to_string()).unwrap();
+        stop_left_over(dir.path());
+        let stopped = Instant::now();
+        while engine.try_wait().unwrap().is_none() {
+            assert!(stopped.elapsed() < Duration::from_secs(5), "still running");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let _ = other.kill();
+        let _ = other.wait();
+    }
+
+    /// The Windows builds come as a flat `.zip`, unpacked by the system's tar (bsdtar); skipped where there is none.
+    #[test]
+    fn a_zip_build_unpacks_with_the_systems_tar() {
+        if std::process::Command::new(unzip_tool())
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("no bsdtar here: skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().join("files");
+        std::fs::create_dir_all(&files).unwrap();
+        std::fs::write(files.join(SERVER_FILE), b"MZ").unwrap();
+        std::fs::write(files.join("ggml-vulkan.dll"), b"dll").unwrap();
+        let archive = dir.path().join("llama-b1-bin-win-vulkan-x64.zip");
+        let made = std::process::Command::new(unzip_tool())
+            .arg("-a")
+            .arg("-cf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&files)
+            .args([SERVER_FILE, "ggml-vulkan.dll"])
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let dest = dir.path().join("engine-b1-vulkan");
+        let server = extract_engine(&archive, &dest).unwrap();
+        assert_eq!(server, dest.join(SERVER_FILE));
+        assert!(dest.join("ggml-vulkan.dll").exists());
+
+        std::fs::write(dir.path().join("broken.zip"), b"not a zip").unwrap();
+        assert!(extract_engine(&dir.path().join("broken.zip"), &dir.path().join("out")).is_err());
     }
 
     #[test]

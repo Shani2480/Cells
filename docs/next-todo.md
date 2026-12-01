@@ -252,12 +252,18 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - [x] 4 Equations: a math font, Normal Text, size, alignment ✅; b Unicode/LaTeX ✅; c in-place editing ✅; d Ink Equation ✅
 - [x] 5 0.10.0 release notes and hints ✅ (released 2026-11-30)
 
-## Phase 11 — On-device AI, conditional formatting rules, phone and tablet (0.11.0)
+## Phase 11 — On-device AI, conditional formatting rules, phone and tablet (0.11.0) (done; Pad pen check open)
 
-- [ ] 1 Built-in AI engine on the desktop, shared with Inkspire (llama.cpp + Qwen2.5, opt-in download)
-- [ ] 2 Conditional formatting: Edit Rule, "Format all cells based on their values"
-- [ ] 3 Phone and tablet: android branch, touch forms of chart elements and pane dividers, device checks
-- [ ] 4 0.11.0 release notes and hints
+- [x] 1 Built-in AI engine on the desktop, shared with Inkspire (llama.cpp + Qwen2.5, opt-in download)
+- [x] 2 Conditional formatting: Edit Rule, "Format all cells based on their values"
+- [~] 3 Phone and tablet: android branch, touch forms of chart elements and pane dividers, device checks
+- [x] 4 0.11.0 release notes and hints
+
+## Phase 12 — The built-in AI engine on Windows and macOS (0.12.0)
+
+- [x] 1 Engine builds for Windows (Vulkan/CPU, x64/Arm) and macOS (Metal/CPU), unpacking, process lifetime
+- [x] 2 Settings, setup and hint on every desktop; Windows check in the Office VM; Inkspire to-do
+- [ ] 3 0.12.0 release notes and hint
 
 ## Later (from Phase 7)
 
