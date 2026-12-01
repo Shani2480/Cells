@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Version 0.13.0 (Phase 13, part 6)
+
+**Built:** version 0.13.0 (package.json, tauri.conf.json, Cargo.toml and the Flatpak metainfo) with its release notes:
+icon colours, chart gradients and effects, crop by numbers, Spelling in charts and AutoCorrect in shapes, and .xls
+data tables and backgrounds.
+
 ## 2026-12-01 — Spelling in charts, AutoCorrect in shapes (Phase 13, part 5)
 
 **Built:** Spelling checks charts' titles and axis titles (a selected chart's alone, or every chart's on a

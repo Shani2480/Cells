@@ -1032,7 +1032,7 @@ Qwen2.5 models, the same shared folder) on the other two desktops. In this order
 - ✅ 3. Version 0.12.0 with its release notes and the hint's new wording. Done 2026-12-01: the "AI built into
   Cells" hint keeps its words (they never said Linux) and now shows on Windows and macOS, where it is news.
 
-### Phase 13 — Old .xls leftovers, then pictures, shapes and charts (0.13.0) 🔄
+### Phase 13 — Old .xls leftovers, then pictures, shapes and charts (0.13.0) ✅
 
 Chosen 2026-12-01 ("number 4. and then number 1": the .xls leftovers, then pictures and shapes). Crop, Corrections,
 Color and Artistic Effects were already built in Phase 8, so part of number 1 is what those left out. In this
@@ -1071,7 +1071,8 @@ order, one commit per part.
   picked, and Change is one undo step. Text boxes drawn on a chart are shapes, already checked. AutoCorrect works
   while typing in a shape (the rich editor and the plain one for vertical text), on the word just finished, keeping
   each run's look; a paste isn't corrected. Checked by unit tests and by typing into a text box in the browser.
-- ⬜ 6. Version 0.13.0 with its release notes and hints.
+- ✅ 6. Version 0.13.0 with its release notes and hints (hints "Colour your icons" and "Gradients, shadows and glows
+  in charts", added with parts 2 and 4). Done 2026-12-01.
 
 ## 4. Verifying against Excel (all phases)
 

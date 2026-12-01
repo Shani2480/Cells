@@ -6,6 +6,17 @@ export type ReleaseNote = { version: string; date: string; notes: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.13.0",
+    date: "2026-12-01",
+    notes: [
+      "Colour your icons: select an icon and use the Graphics Format tab's Graphics Styles, Graphics Fill and Graphics Outline. Excel sees the new colours too.",
+      "Charts can now have gradient fills, shadows, glows and soft edges, and the title and legend can have a box of their own. Pick the chart area, plot area, title or legend and use Shape Styles, Shape Fill › Gradient or Shape Effects on the chart's Format tab. Text Outline outlines the letters of any text in a chart.",
+      "Crop a picture by numbers: the arrow at the corner of Picture Format › Size opens Crop, with the picture's size and position and the crop's size and position, as Excel's Format Picture pane has them.",
+      "Spelling now checks chart titles and axis titles, and AutoCorrect works while you type in a shape or text box.",
+      "Older Excel files (.xls) now keep their What-If data tables working and show their sheet backgrounds.",
+    ],
+  },
+  {
     version: "0.12.0",
     date: "2026-12-01",
     notes: [
