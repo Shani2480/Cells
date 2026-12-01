@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Version 0.13.3
+
+**Fixed:** on Android 17 (the OnePlus Pad), Test Connection to an Ollama server on the network said "Could not reach
+the AI provider": Android 17 blocks apps targeting it from local network devices without `ACCESS_LOCAL_NETWORK`.
+The manifest asks for it, and `app/src/platform/android-network.ts` requests it (MainActivity's `CellsNetwork`)
+before the AI tools' first request to a local network address, with a message pointing to Settings when it's
+refused.
+
 ## 2026-12-01 — Version 0.13.2
 
 **Fixed:** `src-tauri/src/ai.rs` refused every Ollama address but this computer's ("Ollama is limited to this

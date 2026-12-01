@@ -515,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "cells"
-version = "0.13.2"
+version = "0.13.3"
 dependencies = [
  "ashpd",
  "flate2",

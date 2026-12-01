@@ -20,7 +20,7 @@ _Screenshots show made-up demo data. The Android ones come from emulators._
 
 ## Status
 
-Version 0.13.2. Phases 1 to 13 are done (see [PLAN.md](PLAN.md) and [docs/changes.md](docs/changes.md)).
+Version 0.13.3. Phases 1 to 13 are done (see [PLAN.md](PLAN.md) and [docs/changes.md](docs/changes.md)).
 
 ## Download and updates
 
@@ -44,7 +44,8 @@ Newest first. Each release's full notes are on its GitHub page and in the app (F
 
 | Version                                                           | Date       | Highlights                                                                                                              |
 | ----------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [0.13.2](https://github.com/Shani2480/Cells/releases/tag/v0.13.2) | 2026-12-01 | Ollama on a server on your network works (it was refused as "limited to this computer")                                 |
+| [0.13.3](https://github.com/Shani2480/Cells/releases/tag/v0.13.3) | 2026-12-01 | Android 17: Cells asks for the local network permission, so Ollama on your network works                                |
+| 0.13.2                                                            | 2026-12-01 | Ollama on a server on your network works (it was refused as "limited to this computer")                                 |
 | [0.13.1](https://github.com/Shani2480/Cells/releases/tag/v0.13.1) | 2026-12-01 | Mac fixes: Check for Updates in the menu bar, the setup's AI step fits, Ollama on another computer named by its address |
 | [0.13.0](https://github.com/Shani2480/Cells/releases/tag/v0.13.0) | 2026-12-01 | Icon colours, chart gradients, shadows and glows, crop by numbers, Spelling in charts, .xls data tables                 |
 | [0.12.0](https://github.com/Shani2480/Cells/releases/tag/v0.12.0) | 2026-12-01 | The built-in AI model on Windows and macOS                                                                              |

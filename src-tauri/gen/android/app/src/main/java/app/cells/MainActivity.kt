@@ -15,6 +15,8 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONArray
@@ -35,6 +37,28 @@ class MainActivity : TauriActivity() {
     registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> picked(uri) }
   private val createDocument =
     registerForActivityResult(CreateTypedDocument()) { uri: Uri? -> picked(uri) }
+
+  /** Android 17's local network permission, asked for when the AI tools use a server on the network. */
+  private val askLocalNetwork =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted: Boolean ->
+      webView?.post {
+        webView?.evaluateJavascript("window.__cellsLocalNetwork && window.__cellsLocalNetwork($granted)", null)
+      }
+    }
+
+  /** "granted", "ask" (Android may show its question) or "denied" (only Settings can allow it now). */
+  fun localNetworkState(): String {
+    if (Build.VERSION.SDK_INT < 37) return "granted"
+    if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return "granted"
+    return if (asked && !shouldShowRequestPermissionRationale(LOCAL_NETWORK)) "denied" else "ask"
+  }
+
+  private var asked = false
+
+  fun requestLocalNetwork() {
+    asked = true
+    runOnUiThread { askLocalNetwork.launch(LOCAL_NETWORK) }
+  }
 
   private fun picked(uri: Uri?) {
     if (uri != null) keep(uri)
@@ -124,6 +148,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(AndroidFiles(this), "CellsFiles")
     webView.addJavascriptInterface(AndroidOcr(this, webView), "CellsOcr")
     webView.addJavascriptInterface(AndroidUpdater(this, webView), "CellsUpdater")
+    webView.addJavascriptInterface(AndroidNetwork(this), "CellsNetwork")
     // Back closes what is open over the sheet (a panel, dialog, menu, the File view or the cell being edited), as Esc
     // does; with nothing open, Cells goes to the background instead of ending with unsaved work. Added after Wry's
     // own handler (web history), so it comes first.
@@ -168,6 +193,18 @@ class CreateTypedDocument : ActivityResultContract<Pair<String, String>, Uri?>()
 
   override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
     if (resultCode == Activity.RESULT_OK) intent?.data else null
+}
+
+const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+/**
+ * Android 17's local network permission for the AI tools: `window.CellsNetwork` (app/src/platform/tauri.ts). The
+ * answer to a request comes back to `window.__cellsLocalNetwork(granted)`.
+ */
+class AndroidNetwork(private val activity: MainActivity) {
+  @JavascriptInterface fun localNetwork(): String = activity.localNetworkState()
+
+  @JavascriptInterface fun askLocalNetwork() = activity.requestLocalNetwork()
 }
 
 /** What the page asks of Android's files: `window.CellsFiles` (app/src/platform/android-files.ts). */

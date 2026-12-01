@@ -6,6 +6,13 @@ export type ReleaseNote = { version: string; date: string; notes: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.13.3",
+    date: "2026-12-01",
+    notes: [
+      "On Android 17, the AI tools can reach an Ollama or LM Studio server on your network: Cells asks Android's permission for devices on your local network the first time, and says where to allow it if you said no.",
+    ],
+  },
+  {
     version: "0.13.2",
     date: "2026-12-01",
     notes: [

@@ -1078,6 +1078,8 @@ order, one commit per part.
   Check for Updates… in the macOS menu bar (Cells and Help menus).
 - ✅ 0.13.2 (2026-12-01): Ollama on a server on the local network is accepted (the desktop and Android shells
   refused any address but this computer's).
+- ✅ 0.13.3 (2026-12-01): Android 17's local network permission is asked for before the AI tools reach a server on
+  the network (it blocked Ollama on the Pad).
 
 ## 4. Verifying against Excel (all phases)
 

@@ -17,6 +17,7 @@ import { readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-man
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { openPath, openUrl } from "@tauri-apps/plugin-opener"
 import { onOpenedDocuments } from "./android-files"
+import { allowLocalNetwork } from "./android-network"
 import { androidUpdates } from "./android-updates"
 import { tauriFiles } from "./tauri-files"
 import { displayMediaScreenshot, webPlatform } from "./web"
@@ -234,6 +235,7 @@ function tauriAi(): AiPort {
       signal?.addEventListener("abort", stop)
       try {
         if (signal?.aborted) throw new Error("Stopped.")
+        await allowLocalNetwork(request.target.baseUrl)
         return await invoke<string>("ai_generate", {
           requestId,
           system: request.system,
@@ -250,10 +252,12 @@ function tauriAi(): AiPort {
         unlisten()
       }
     },
-    test: (target) =>
-      invoke<string>("ai_test", { providerConfig: target }).catch((error: unknown) => {
+    test: async (target) => {
+      await allowLocalNetwork(target.baseUrl)
+      return invoke<string>("ai_test", { providerConfig: target }).catch((error: unknown) => {
         throw new Error(String(error))
-      }),
+      })
+    },
     keyStatus: () => invoke<AiKeyStatus>("ai_key_status").catch(() => null),
     saveKey: (provider, key) =>
       invoke<string>("ai_save_key", { provider, key }).catch((error: unknown) => {
