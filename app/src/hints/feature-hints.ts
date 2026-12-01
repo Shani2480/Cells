@@ -127,6 +127,12 @@ export const FEATURE_HINTS: FeatureHint[] = [
     target: "Crop",
   },
   {
+    id: "graphics-colors",
+    title: "New: Colour your icons",
+    text: "Select an icon and use Graphics Styles, Graphics Fill or Graphics Outline on the Graphics Format tab to give it your own colours. Excel sees them too.",
+    target: "Graphics Styles",
+  },
+  {
     id: "picture-corrections",
     title: "New: Corrections, Color and Transparency for pictures",
     text: "Select a picture and use Corrections to sharpen it or change its brightness and contrast, Color to change its saturation and tone or recolour it (grayscale, sepia, a theme colour), and Transparency to let what's behind it show. Set Transparent Color, under Color, clears one colour you click. Excel opens them all as they are.",

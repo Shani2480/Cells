@@ -268,7 +268,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 ## Phase 13 — Old .xls leftovers, then pictures, shapes and charts (0.13.0)
 
 - [x] 1 .xls: data tables (TABLE) and sheet backgrounds (BITMAP)
-- [ ] 2 Icons: Graphics Fill, Graphics Outline, Graphics Styles
+- [x] 2 Icons: Graphics Fill, Graphics Outline, Graphics Styles
 - [ ] 3 Format Picture › Crop fields
 - [ ] 4 Chart parts: gradients, Shape Styles, Shape Effects, WordArt, title and legend fills
 - [ ] 5 Spelling in charts, AutoCorrect in shapes
@@ -284,8 +284,8 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - Shapes and pictures: no Crop tool, picture corrections, colour or artistic effects yet; ~~no Shape Styles or WordArt
   Styles galleries on the Format tabs (the colour menus are there);~~ (done; WordArt Styles in Phase 9) ~~Edit Shape / Edit Points, freeform drawing~~ (done in Phase 9) and
   ~~connectors that stay glued to shapes~~ (done in Phase 9) are missing; ~~adjustment handles (the yellow dots) aren't shown;~~ (done in Phase 9) ~~text in a
-  shape is typed as plain text (one format for all of it);~~ (done in Phase 9) Graphics Fill for icons; ~~the Size dialog (Format Shape
-  pane).~~ (done in Phase 9) ~~Spelling doesn't check text in shapes yet.~~ (done in Phase 9)
+  shape is typed as plain text (one format for all of it);~~ (done in Phase 9) ~~the Size dialog (Format Shape
+  pane).~~ (done in Phase 9) ~~Spelling doesn't check text in shapes yet.~~ (done in Phase 9) ~~Graphics Fill for icons~~ (done in Phase 13).
 
 - Themes: ~~Effects (the gallery is shown but not built: Cells' shapes don't use the theme's effect styles yet)~~ (built
   in Phase 9; theme fills and lines in Phase 10);

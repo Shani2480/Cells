@@ -29,6 +29,7 @@ import {
   CHART_DESIGN,
   PIVOT_CHART_ANALYZE,
   EQUATION,
+  GRAPHICS_FORMAT,
   PICTURE_FORMAT,
   SHAPE_FORMAT,
   SLICER,
@@ -43,6 +44,7 @@ import {
 import { chartCommands } from "./chart-commands"
 import { objectCommands } from "./object-commands"
 import { pictureAdjustCommands } from "./picture-adjust-commands"
+import { graphicsCommands } from "./graphics-commands"
 import { tableCommands } from "./table-commands"
 
 const large = { size: 32, strokeWidth: 1.25 }
@@ -423,6 +425,7 @@ export function allCommands(): Command[] {
     ...chartCommands(),
     ...objectCommands(),
     ...pictureAdjustCommands(),
+    ...graphicsCommands(),
     ...pageLayoutCommands(),
     ...themeCommands(),
     ...windowCommands(),
@@ -450,6 +453,7 @@ export function buildRegistry(): CommandRegistry {
     CHART_DESIGN,
     SHAPE_FORMAT,
     PICTURE_FORMAT,
+    GRAPHICS_FORMAT,
     EQUATION,
     SPARKLINE,
     SLICER,

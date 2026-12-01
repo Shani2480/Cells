@@ -63,6 +63,7 @@ import {
   MODEL3D_FORMAT,
   SMARTART_DESIGN,
   SMARTART_FORMAT,
+  GRAPHICS_FORMAT,
   PICTURE_FORMAT,
   SHAPE_FORMAT,
   SLICER,
@@ -226,6 +227,7 @@ const TABS_IN_PIVOT_CHART = [...TABS, PIVOT_CHART_ANALYZE, CHART_DESIGN, CHART_F
 const TABS_IN_SHAPE = [...TABS, SHAPE_FORMAT]
 const TABS_IN_EQUATION = [...TABS, SHAPE_FORMAT, EQUATION]
 const TABS_IN_PICTURE = [...TABS, PICTURE_FORMAT]
+const TABS_IN_GRAPHIC = [...TABS, GRAPHICS_FORMAT]
 const TABS_IN_MODEL3D = [...TABS, MODEL3D_FORMAT]
 const TABS_IN_SMARTART = [...TABS, SMARTART_DESIGN, SMARTART_FORMAT]
 const TABS_IN_HEADER_FOOTER = [...TABS, HEADER_FOOTER]
@@ -1460,21 +1462,23 @@ function WorkbookWindow({
               ? TABS_IN_SLICER
               : drawings.length && drawings.every((o) => o.kind === "timeline")
                 ? TABS_IN_TIMELINE
-                : drawings.length && drawings.every((o) => o.kind === "picture")
-                  ? TABS_IN_PICTURE
-                  : drawings.length
-                    ? drawings.length === 1 && isEquation(drawings[0])
-                      ? TABS_IN_EQUATION
-                      : TABS_IN_SHAPE
-                    : controller.sparklines.active()
-                      ? controller.tables.active()
-                        ? TABS_IN_TABLE_SPARKLINE
-                        : TABS_IN_SPARKLINE
-                      : controller.tables.active()
-                        ? TABS_IN_TABLE
-                        : controller.pivots.active()
-                          ? TABS_IN_PIVOT
-                          : TABS
+                : drawings.length && drawings.every((o) => o.kind === "picture" && o.svg)
+                  ? TABS_IN_GRAPHIC
+                  : drawings.length && drawings.every((o) => o.kind === "picture")
+                    ? TABS_IN_PICTURE
+                    : drawings.length
+                      ? drawings.length === 1 && isEquation(drawings[0])
+                        ? TABS_IN_EQUATION
+                        : TABS_IN_SHAPE
+                      : controller.sparklines.active()
+                        ? controller.tables.active()
+                          ? TABS_IN_TABLE_SPARKLINE
+                          : TABS_IN_SPARKLINE
+                        : controller.tables.active()
+                          ? TABS_IN_TABLE
+                          : controller.pivots.active()
+                            ? TABS_IN_PIVOT
+                            : TABS
   // The phone's palette: the ribbon's tabs but Help (its commands are in the File view's About).
   const paletteTabs = ribbonTabs.filter((tab) => tab !== HELP)
 

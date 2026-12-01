@@ -69,6 +69,10 @@ const EXTRA: Record<string, { command?: string; where?: string; keywords: string
     where: "Picture Format › Size (select a picture first)",
     keywords: "picture image photo crop cut trim shape circle aspect ratio square fill fit frame",
   },
+  "graphics-colors": {
+    where: "Graphics Format › Graphics Styles (select an icon first)",
+    keywords: "icon icons svg graphic colour color recolour recolor fill outline graphics styles",
+  },
   "picture-corrections": {
     where: "Picture Format › Adjust (select a picture first)",
     keywords:

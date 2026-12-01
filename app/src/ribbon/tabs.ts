@@ -678,6 +678,27 @@ export const PICTURE_FORMAT: Tab = {
   ],
 }
 
+/**
+ * Graphics Format, while an icon or SVG picture is selected (Excel shows it instead of Picture Format): Graphics
+ * Styles, Fill and Outline recolour it.
+ */
+export const GRAPHICS_FORMAT: Tab = {
+  id: "TabGraphicsFormat",
+  label: "Graphics Format",
+  keytip: "JG",
+  contextual: true,
+  groups: [
+    {
+      id: "GroupGraphicsStyles",
+      label: "Graphics Styles",
+      columns: [L("GraphicsStylesGallery"), smalls(S("GraphicsFillPicker"), S("GraphicsOutlinePicker"))],
+    },
+    { id: "GroupGraphicsAccessibility", label: "Accessibility", columns: [L("ObjectAlternativeText")] },
+    ARRANGE,
+    { ...SIZE, columns: [L("PictureCropTools", "Crop"), ...SIZE.columns] },
+  ],
+}
+
 /** 3D Model, while a 3D model is selected (Excel's 3D Model tab, with its turns as fields beside the views). */
 export const MODEL3D_FORMAT: Tab = {
   id: "TabModel3DFormat",

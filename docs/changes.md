@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Graphics Format for icons (Phase 13, part 2)
+
+**Built:** the Graphics Format tab (instead of Picture Format) for icons and SVG pictures: Graphics Styles (a fill,
+an outline without a fill, a white fill with an outline, in black and each accent), Graphics Fill and Graphics
+Outline (colour and weight). As in Excel 365, the SVG itself is rewritten (`fill` or `stroke` on each drawn part;
+core `svg-paint.ts`) and its PNG copy drawn again; one undo step. Cells' own icons are drawn with lines, so a fill
+without an outline colours their lines. Hint "Colour your icons" and its Help topic.
+
+**Checked:** how Excel 365 saves a recoloured SVG (in the VM); unit tests for the rewriting and the commands; the
+tab, the styles gallery and the fill menu in the app, light and dark; Excel 365 opens Cells' save of a recoloured
+icon without repair, with the new SVG in the file.
+
 ## 2026-12-01 — .xls data tables and sheet backgrounds (Phase 13, part 1)
 
 **Built:** the .xls reader reads the TABLE record (a data table's inputs: one down a column or across a row, or two)

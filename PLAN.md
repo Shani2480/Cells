@@ -1042,8 +1042,13 @@ order, one commit per part.
   data tables that calculate, not as values, and a sheet's background picture (BITMAP, Excel's 24-bit bitmap) opens
   as a PNG. Done 2026-12-01, checked on a file Excel 365 saved as .xls: Excel's values, Cells' own calculation, the
   picture's pixels; Cells' .xlsx of it opens in Excel with working data tables and the background.
-- ⬜ 2. Icons and SVG pictures: Excel's Graphics Format tab (Graphics Fill, Graphics Outline, the Graphics Styles
-  gallery) recolours an icon, saved as Excel saves it.
+- ✅ 2. Icons and SVG pictures: Excel's Graphics Format tab (Graphics Fill, Graphics Outline, the Graphics Styles
+  gallery) recolours an icon, saved as Excel saves it. Done 2026-12-01: Excel 365 rewrites the SVG (each path,
+  circle and rectangle gets `fill`, an outline `stroke`), and so does Cells (core `svg-paint.ts`), drawing the PNG
+  copy again; the tab replaces Picture Format for SVG pictures. Cells' own icons are drawn with lines, so a fill
+  without an outline colours their lines (filling them would make a blob). Checked: Excel 365 opens Cells' save of
+  a recoloured icon without repair. Hint and Help topic "Colour your icons". Limits: no Graphics Effects, Change
+  Graphic or Convert to Shape.
 - ⬜ 3. Format Picture › Crop: the picture's and the crop's size and position in the pane, as numbers.
 - ⬜ 4. Chart parts as Excel formats them: gradient and picture fills, Shape Styles, Shape Effects (shadow, glow,
   soft edges) and WordArt (text fill and outline) on the chart area, plot area, titles and legend, and fills for the
