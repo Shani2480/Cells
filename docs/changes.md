@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Spelling in charts, AutoCorrect in shapes (Phase 13, part 5)
+
+**Built:** Spelling checks charts' titles and axis titles (a selected chart's alone, or every chart's on a
+whole-sheet check), selecting the chart and its part; AutoCorrect while typing in a shape, keeping the runs' looks.
+
+**Checked:** unit tests (Spelling's chart places, change and undo; AutoCorrect in shape text, off when switched off);
+typing into a text box in the browser ("teh" → "the", "monday" → "Monday", "(c)" → "©"; a paste left as it is).
+
 ## 2026-12-01 — Chart parts as Excel formats them (Phase 13, part 4)
 
 **Built:** Chart Format › Shape Styles, Shape Fill › Gradient, Shape Effects (shadow, glow, soft edges) and Text

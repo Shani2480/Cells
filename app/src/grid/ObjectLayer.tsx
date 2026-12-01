@@ -35,6 +35,7 @@ import { Check, Rotate3d } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { renderModel } from "@/drawing/model3d"
 import { useMathFontReady } from "@/drawing/math-font"
+import { autoCorrectTyped } from "@/proofing/autocorrect"
 import { mathAutoCorrectTyped } from "@/proofing/math-autocorrect"
 import { equationInput, equationSource } from "@/sheet/equation-input"
 import { canvasMeasure, inkPath, objectAt, objectDocument, textSize } from "@/drawing/render"
@@ -674,7 +675,9 @@ export function ObjectLayer({
                 id={o.id}
                 objects={objects}
                 value={isEquation(o) ? equationSource(o.text) : plainText((o as SheetShape).text)}
-                correct={isEquation(o) && equationInput() === "unicode" ? mathAutoCorrectTyped : undefined}
+                correct={
+                  isEquation(o) ? (equationInput() === "unicode" ? mathAutoCorrectTyped : undefined) : autoCorrectTyped
+                }
                 onDone={(value) => {
                   objects.setText(o.id, value)
                   onDone()
@@ -1056,7 +1059,11 @@ function TextEditor({
       onPointerDown={(e) => e.stopPropagation()}
       onChange={(e) => {
         const el = e.target
-        const fixed = correct && el.selectionStart === el.selectionEnd ? correct(el.value, el.selectionStart) : null
+        // Only what's typed (a paste isn't corrected; tests send changes with no input type).
+        const kind = (e.nativeEvent as InputEvent).inputType
+        const typed = kind === undefined || kind === "insertText"
+        const fixed =
+          correct && typed && el.selectionStart === el.selectionEnd ? correct(el.value, el.selectionStart) : null
         if (!fixed) return setText(el.value)
         // Set on the field at once, so the caret lands after the replacement.
         el.value = fixed.text

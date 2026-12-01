@@ -13,6 +13,7 @@ import {
   type Theme,
 } from "@cells/core"
 import { shapeGeometry } from "@/drawing/path"
+import { autoCorrectShapeTyped } from "@/proofing/autocorrect"
 import type { SheetController } from "@/sheet/controller"
 
 const PT = 96 / 72
@@ -115,7 +116,20 @@ export function ShapeTextEditor({
       document.execCommand("insertText", false, insert)
     }
     objects.finishText = () => latest.current()
-    const onInput = () => read()
+    const onInput = (e: Event) => {
+      read()
+      // One character typed (not pasted or put in by the ribbon): AutoCorrect looks at the word it ended.
+      const typed = e as InputEvent
+      if (typed.inputType !== "insertText" || typed.data?.length !== 1 || composing.current) return
+      const sel = selectionIn(div)
+      if (!sel || sel[0] !== sel[1]) return
+      const fixed = autoCorrectShapeTyped(model.current, sel[0])
+      if (!fixed) return
+      model.current = fixed.text
+      paint()
+      place(div, fixed.caret, fixed.caret)
+      saved.current = [fixed.caret, fixed.caret]
+    }
     const onSelection = () => remember()
     // A click anywhere but the editor, the ribbon or its menus closes it (focus may not move on a click on the sheet).
     const onPointer = (e: PointerEvent) => {

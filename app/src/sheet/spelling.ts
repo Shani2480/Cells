@@ -13,6 +13,7 @@ import {
   type Range,
   type SheetShape,
 } from "@cells/core"
+import type { ChartSpec } from "@cells/chart"
 import type { Speller } from "@/proofing/speller"
 import { DEFAULT_SPELL_OPTIONS, matchCase, wordsIn, type SpellOptions } from "@/proofing/words"
 import type { SheetController } from "./controller"
@@ -26,12 +27,32 @@ export const SPELLING_MESSAGES = {
 const HEADER_FIELDS = ["header", "footer", "firstHeader", "firstFooter", "evenHeader", "evenFooter"] as const
 type HeaderField = (typeof HEADER_FIELDS)[number]
 
-/** Where text Spelling checks lives: a cell, a note, a comment's post, a shape, a header or footer section. */
+/** The text a chart holds that Spelling checks: its title and axis titles. */
+const CHART_TEXTS = ["title", "axisTitle:category", "axisTitle:value"] as const
+type ChartText = (typeof CHART_TEXTS)[number]
+
+const CHART_TEXT_NAMES: Record<ChartText, string> = {
+  title: "the title",
+  "axisTitle:category": "the category axis title",
+  "axisTitle:value": "the value axis title",
+}
+
+/** A chart's title or axis title, as shown (empty when it's hidden). */
+function chartText(spec: ChartSpec, part: ChartText): string {
+  const t = part === "title" ? spec.title : spec.axisTitles[part === "axisTitle:category" ? "category" : "value"]
+  return t?.show ? t.text : ""
+}
+
+/**
+ * Where text Spelling checks lives: a cell, a note, a comment's post, a shape, a chart's title or axis title, a
+ * header or footer section.
+ */
 export type SpellPlace =
   | ({ kind: "cell" } & CellAddress)
   | ({ kind: "note" } & CellAddress)
   | ({ kind: "comment"; post: number } & CellAddress)
   | { kind: "shape"; id: number }
+  | { kind: "chart"; id: number; part: ChartText }
   | { kind: "header"; field: HeaderField; section: keyof HeaderFooterText }
 
 /**
@@ -67,6 +88,8 @@ export function placeLabel(p: SpellPlace, shapeName: (id: number) => string): st
       return `In the comment on ${cell(p)}`
     case "shape":
       return `In ${shapeName(p.id)}`
+    case "chart":
+      return `In ${CHART_TEXT_NAMES[p.part]} of ${shapeName(p.id)}`
     case "header":
       return `In the ${p.section} section of the ${HEADER_NAMES[p.field]}`
   }
@@ -77,9 +100,10 @@ const HEADER_CODE = /&(?:"[^"]*"|K[0-9A-Fa-f]{6}|K\d{2}[+-]\d{3}|\d+|[\s\S])/g
 const headerWords = (text: string) => text.replace(HEADER_CODE, (m) => " ".repeat(m.length))
 
 /**
- * Review › Spelling (F7) on the sheet shown, as Excel checks it: the selected shapes' text when shapes are selected;
- * the selection's cells when it's more than one cell; otherwise the whole sheet from the active cell on, round to
- * where it began, then its notes and comments, the text in its shapes and text boxes, and its headers and footers.
+ * Review › Spelling (F7) on the sheet shown, as Excel checks it: the selected shapes' text when shapes are selected,
+ * a selected chart's title and axis titles; the selection's cells when it's more than one cell; otherwise the whole
+ * sheet from the active cell on, round to where it began, then its notes and comments, the text in its shapes and
+ * text boxes, its charts' titles and axis titles, and its headers and footers.
  * Formulas aren't checked, only text typed in. Ignore All and Change All last for this check; Add to Dictionary is
  * kept (and shared with Inkspire).
  */
@@ -102,6 +126,11 @@ export class SpellingSession {
     const chosen = c.objects.drawings().filter((o): o is SheetShape => o.kind === "shape" && !!o.text)
     if (chosen.length) {
       this.places = chosen.map((o) => ({ kind: "shape", id: o.id }))
+      return
+    }
+    const chart = c.charts.active()
+    if (chart) {
+      this.places = this.chartPlaces(chart.id)
       return
     }
     // One cell (a merged cell counts as one) checks the whole sheet.
@@ -144,11 +173,23 @@ export class SpellingSession {
       }
       for (const o of allObjects(sheet.objects))
         if (!isChart(o) && o.kind === "shape" && o.text && !o.hidden) places.push({ kind: "shape", id: o.id })
+      for (const ch of sheet.charts) places.push(...this.chartPlaces(ch.id))
       for (const field of HEADER_FIELDS)
         for (const section of ["left", "center", "right"] as const)
           if (sheet.pageSetup[field][section]) places.push({ kind: "header", field, section })
     }
     this.places = places
+  }
+
+  /** A chart's title and axis titles that have text. */
+  private chartPlaces(id: number): SpellPlace[] {
+    const spec = this.chartSpec(id)
+    return spec ? CHART_TEXTS.filter((part) => chartText(spec, part)).map((part) => ({ kind: "chart", id, part })) : []
+  }
+
+  private chartSpec(id: number): ChartSpec | null {
+    const chart = this.c.sheet.charts.find((ch) => ch.id === id)
+    return chart ? (chart.spec as unknown as ChartSpec) : null
   }
 
   /** The place's text as Spelling reads it (a header's codes blanked, so they're never words). */
@@ -171,6 +212,10 @@ export class SpellingSession {
         const o = this.shape(p.id)
         return o?.text ? textPositions(o.text) : ""
       }
+      case "chart": {
+        const spec = this.chartSpec(p.id)
+        return spec ? chartText(spec, p.part) : ""
+      }
       case "header": {
         const t = sheet.pageSetup[p.field][p.section]
         return raw ? t : headerWords(t)
@@ -180,7 +225,12 @@ export class SpellingSession {
 
   /** Where the current word is, for the dialog ("" in a cell). */
   where(): string {
-    return this.current ? placeLabel(this.current.place, (id) => this.shape(id)?.name ?? "a shape") : ""
+    return this.current ? placeLabel(this.current.place, (id) => this.name(id)) : ""
+  }
+
+  /** A shape's or chart's name, for where a word is. */
+  private name(id: number): string {
+    return this.shape(id)?.name ?? this.c.sheet.charts.find((ch) => ch.id === id)?.name ?? "a shape"
   }
 
   private shape(id: number): SheetShape | null {
@@ -188,13 +238,19 @@ export class SpellingSession {
     return null
   }
 
-  /** The place shown while its word is asked about: its cell selected, or the shape. */
+  /** The place shown while its word is asked about: its cell selected, the shape, or the chart with its part picked. */
   private reveal(p: SpellPlace) {
     if (p.kind === "shape") this.c.objects.select(p.id)
+    else if (p.kind === "chart") this.pickChart(p.id, p.part)
     else if (p.kind !== "header") {
       if (this.c.objects.selected.length) this.c.objects.select(null)
       this.c.setSelection(selectCell({ row: p.row, col: p.col }), { row: p.row, col: p.col })
     }
+  }
+
+  private pickChart(id: number, part: ChartText) {
+    if (this.c.charts.selected !== id) this.c.charts.select(id)
+    this.c.charts.setPart(part)
   }
 
   /** Another language's dictionary (the Spelling dialog's picker): the check goes on from the current word. */
@@ -221,7 +277,7 @@ export class SpellingSession {
           this.offset = w.start + to.length
           return this.next()
         }
-        const cell = p.kind === "shape" || p.kind === "header" ? {} : { row: p.row, col: p.col }
+        const cell = "row" in p ? { row: p.row, col: p.col } : {}
         found = {
           ...cell,
           place: p,
@@ -319,6 +375,17 @@ export class SpellingSession {
           [p.id],
         )
         return
+      case "chart": {
+        this.pickChart(p.id, p.part)
+        const part = p.part
+        c.charts.change((spec) => {
+          if (part === "title") return { ...spec, title: { ...spec.title, text: swap(spec.title.text) } }
+          const axis = part === "axisTitle:category" ? "category" : "value"
+          const titles = spec.axisTitles
+          return { ...spec, axisTitles: { ...titles, [axis]: { ...titles[axis], text: swap(titles[axis].text) } } }
+        }, "Spelling")
+        return
+      }
       case "header": {
         const setup: PageSetup = { ...sheet.pageSetup }
         setup[p.field] = { ...setup[p.field], [p.section]: swap(this.text(p, true)) }

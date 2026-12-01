@@ -1065,7 +1065,12 @@ order, one commit per part.
   which Cells reads back. Hint and Help topic "Gradients, shadows and glows in charts"; Inkspire I19. Limits:
   picture and texture fills (they need image parts of the chart's own), gradients on series and points, gradients
   on a 3-D chart's walls, and Excel's other effects (bevel, 3-D rotation, reflection) aren't offered.
-- ⬜ 5. Spelling of the text in charts (titles, axis titles, text boxes) and AutoCorrect while typing in a shape.
+- ✅ 5. Spelling of the text in charts (titles, axis titles, text boxes) and AutoCorrect while typing in a shape.
+  Done 2026-12-01: Review › Spelling checks a selected chart's title and axis titles, and on a whole-sheet check every
+  chart's after the shapes; the dialog says where ("In the title of Chart 1"), the chart is selected with the part
+  picked, and Change is one undo step. Text boxes drawn on a chart are shapes, already checked. AutoCorrect works
+  while typing in a shape (the rich editor and the plain one for vertical text), on the word just finished, keeping
+  each run's look; a paste isn't corrected. Checked by unit tests and by typing into a text box in the browser.
 - ⬜ 6. Version 0.13.0 with its release notes and hints.
 
 ## 4. Verifying against Excel (all phases)

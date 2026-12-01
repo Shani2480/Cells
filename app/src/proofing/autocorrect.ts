@@ -1,3 +1,4 @@
+import { replaceText, textPositions, type ShapeText } from "@cells/core"
 import { mathAutoCorrectOutside } from "./math-autocorrect"
 import { matchCase } from "./words"
 
@@ -289,4 +290,26 @@ export function autoCorrectTyped(text: string, caret: number): { text: string; c
 export function autoCorrectEntry(text: string): string {
   if (!active) return text
   return autoCorrectAt(text, text.length, active.settings, active.entries)?.text ?? text
+}
+
+/**
+ * AutoCorrect in a shape's text, as Office's text boxes have it: the one character just typed at `caret - 1` (in the
+ * text's plain positions, a line break between paragraphs) ends a word, which is corrected in place; the corrected
+ * text keeps the look of the run it's in. Null: nothing to do.
+ */
+export function autoCorrectShapeTyped(text: ShapeText, caret: number): { text: ShapeText; caret: number } | null {
+  const plain = textPositions(text)
+  const fixed = autoCorrectTyped(plain, caret)
+  if (!fixed) return null
+  // The part that changed: what's left between the text both share at the start and at the end.
+  let start = 0
+  while (start < plain.length && start < fixed.text.length && plain[start] === fixed.text[start]) start++
+  let oldEnd = plain.length
+  let newEnd = fixed.text.length
+  while (oldEnd > start && newEnd > start && plain[oldEnd - 1] === fixed.text[newEnd - 1]) {
+    oldEnd--
+    newEnd--
+  }
+  if (plain.slice(start, oldEnd).includes("\n")) return null
+  return { text: replaceText(text, start, oldEnd, fixed.text.slice(start, newEnd)), caret: fixed.caret }
 }

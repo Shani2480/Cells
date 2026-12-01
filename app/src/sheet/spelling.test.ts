@@ -163,4 +163,45 @@ describe("Spelling beyond the cells", () => {
     expect(await s.change("Quarterly")).toBeNull()
     expect(c.sheet.pageSetup.header.center).toBe('&"Arial,Bold"&14Quarterly &P')
   })
+
+  it("checks a chart's title and axis titles: the sheet's charts, or the selected chart alone", async () => {
+    const c = setup([
+      ["A1", "Quarter"],
+      ["B1", "North"],
+      ["A2", "Q1"],
+      ["B2", "12"],
+      ["A3", "Q2"],
+      ["B3", "18"],
+    ])
+    c.goTo(parseRange("A1")!)
+    const chart = c.charts.insert("column")!
+    c.charts.change(
+      (spec) => ({
+        ...spec,
+        title: { show: true, text: "Sales by quartr" },
+        axisTitles: { category: { show: true, text: "Quarter" }, value: { show: true, text: "Unts sold" } },
+      }),
+      "x",
+    )
+    // The chart selected: only its text.
+    const s = new SpellingSession(c, dict())
+    const title = (await s.next())!
+    expect(title).toMatchObject({ word: "quartr", place: { kind: "chart", id: chart.id, part: "title" } })
+    expect(s.where()).toBe(`In the title of ${chart.name}`)
+    const axis = (await s.change("quarter"))!
+    expect(c.charts.spec()!.title.text).toBe("Sales by quarter")
+    expect(axis).toMatchObject({ word: "Unts", place: { part: "axisTitle:value" } })
+    expect(c.charts.part).toBe("axisTitle:value")
+    expect(await s.change("Units")).toBeNull()
+    expect(c.charts.spec()!.axisTitles.value.text).toBe("Units sold")
+    c.undo()
+    expect(c.charts.spec()!.axisTitles.value.text).toBe("Unts sold")
+
+    // Nothing selected: after the cells, the sheet's charts.
+    c.objects.select(null)
+    c.setSelection(selectRange(parseRange("A1")!))
+    const all = new SpellingSession(c, dict())
+    expect(await all.next()).toMatchObject({ word: "Unts", place: { kind: "chart" } })
+    expect(c.charts.selected).toBe(chart.id)
+  })
 })

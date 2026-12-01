@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { autoCorrectAt, autoCorrectEntries, DEFAULT_AUTOCORRECT, type AutoCorrectSettings } from "./autocorrect"
+import {
+  autoCorrectAt,
+  autoCorrectEntries,
+  autoCorrectShapeTyped,
+  DEFAULT_AUTOCORRECT,
+  setAutoCorrect,
+  type AutoCorrectSettings,
+} from "./autocorrect"
 
 const fix = (text: string, s: AutoCorrectSettings = DEFAULT_AUTOCORRECT) =>
   autoCorrectAt(text, text.length, s)?.text ?? text
@@ -45,5 +52,36 @@ describe("AutoCorrect", () => {
     // "teh teh|" with the caret after the first word: only it changes.
     expect(autoCorrectAt("teh teh", 3, DEFAULT_AUTOCORRECT)).toEqual({ text: "the teh", delta: 0 })
     expect(autoCorrectAt("all fine", 8, DEFAULT_AUTOCORRECT)).toBeNull()
+  })
+})
+
+describe("AutoCorrect in a shape's text", () => {
+  const shape = (...paragraphs: { text: string; bold?: boolean }[][]) => ({
+    paragraphs: paragraphs.map((runs) => ({ runs })),
+  })
+
+  it("corrects the word just ended in its paragraph, keeping each run's look", () => {
+    const text = shape([{ text: "Plan" }], [{ text: "teh", bold: true }, { text: " " }])
+    // "Plan\nteh |": the space at 8 ended "teh".
+    const fixed = autoCorrectShapeTyped(text, 9)!
+    expect(fixed.caret).toBe(9)
+    expect(fixed.text.paragraphs[1].runs).toEqual([{ text: "the", bold: true }, { text: " " }])
+    expect(fixed.text.paragraphs[0].runs).toEqual([{ text: "Plan" }])
+  })
+
+  it("changes the length when an entry does, and leaves what needs nothing", () => {
+    const fixed = autoCorrectShapeTyped(shape([{ text: "Total (c) " }]), 10)!
+    expect(fixed.text.paragraphs[0].runs[0].text).toBe("Total © ")
+    expect(fixed.caret).toBe(8)
+    expect(autoCorrectShapeTyped(shape([{ text: "fine " }]), 5)).toBeNull()
+  })
+
+  it("does nothing while AutoCorrect is off", () => {
+    setAutoCorrect(null)
+    try {
+      expect(autoCorrectShapeTyped(shape([{ text: "teh " }]), 4)).toBeNull()
+    } finally {
+      setAutoCorrect(DEFAULT_AUTOCORRECT)
+    }
   })
 })

@@ -271,7 +271,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - [x] 2 Icons: Graphics Fill, Graphics Outline, Graphics Styles
 - [x] 3 Format Picture › Crop fields
 - [x] 4 Chart parts: gradients, Shape Styles, Shape Effects, WordArt, title and legend fills
-- [ ] 5 Spelling in charts, AutoCorrect in shapes
+- [x] 5 Spelling in charts, AutoCorrect in shapes
 - [ ] 6 0.13.0 release notes and hints
 
 ## Later (from Phase 7)
