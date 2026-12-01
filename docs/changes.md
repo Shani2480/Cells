@@ -20,7 +20,7 @@ Newest first. Each entry: what changed, how it was checked, what is still open.
 
 **Checked:** Vitest (`app/src/updates/updates.test.tsx`: when checks run and download, Wi-Fi on Android, the bar,
 Restart now with unsaved work and other windows, the Account menu), `cargo test` (who updates a Linux copy),
-`node --test scripts/` (the manifests), Android Kotlin compiled, screenshots light and dark (`?updates=demo`).
+`node --test scripts/*.test.mjs` (the manifests), Android Kotlin compiled, screenshots light and dark (`?updates=demo`).
 
 **Open:** a real update from one release to the next on each system (needs the updater secrets and two releases);
 Windows passive install and macOS app swap not seen yet; Android's first-install permission prompt on the tablet.

@@ -47,7 +47,7 @@ copies can no longer update themselves: a new key needs a release that is instal
 
 `scripts/updater-flag.sh` turns on the signed update files (`bundle.createUpdaterArtifacts`) only when the key is
 there, so local builds need no key. `scripts/update-manifests.mjs` writes the two files (tested with
-`node --test scripts/`). The first version with the updater has to be installed by hand; every later one arrives by
+`node --test scripts/*.test.mjs`). The first version with the updater has to be installed by hand; every later one arrives by
 itself.
 
 To try it in the browser dev build: `?updates=demo` fakes a newer version (`app/src/platform/demo-updates.ts`).
