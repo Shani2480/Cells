@@ -223,7 +223,8 @@ Phase 3, added at the end:
       types lowercase, and Search runs Find Next (A3 → A1); Options › AI names the providers for a phone and says why
       the built-in model can't run; Account › Update Now says "You're up to date" while no release has an Android
       manifest.
-- [ ] On the OnePlus Pad: Ink Equation with the pen, and the same touches at tablet size.
+- [x] On the OnePlus Pad: Ink Equation with the pen, and the same touches at tablet size (checked by hand on the
+      Pad, 2026-12-01: works).
 
 ## Phase 12
 
