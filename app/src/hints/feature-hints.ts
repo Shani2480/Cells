@@ -12,6 +12,18 @@ export type FeatureHint = {
   text: string
   /** The control it points at, by its accessible name; the hint waits until one is on screen. */
   target: string
+  /** A feature only some systems have: the hint shows only there. */
+  needs?: "builtin-ai" | "updates"
+}
+
+/** Whether this copy of Cells has a feature a hint `needs`. */
+export function hasFeature(
+  platform: { os: string; ai?: { local?: unknown }; updates?: unknown },
+  need: FeatureHint["needs"],
+): boolean {
+  if (need === "builtin-ai") return !!platform.ai?.local && platform.os === "linux"
+  if (need === "updates") return !!platform.updates
+  return true
 }
 
 export const FEATURE_HINTS: FeatureHint[] = [
@@ -182,6 +194,20 @@ export const FEATURE_HINTS: FeatureHint[] = [
     title: "New: Equations in LaTeX",
     text: "Type equations in LaTeX, such as \\frac{a}{b} or \\sqrt{x}, and they build up as you type. Choose LaTeX or Unicode here; Convert switches an equation between its built-up and its linear form.",
     target: "LaTeX",
+  },
+  {
+    id: "ai-built-in",
+    title: "New: AI built into Cells",
+    text: "AI Tools can now use a model that runs inside Cells on this computer, with nothing else to install and nothing sent anywhere. Choose Built-in model in File › Options › AI; Cells downloads it once and it works offline after that.",
+    target: "AI Tools",
+    needs: "builtin-ai",
+  },
+  {
+    id: "updates",
+    title: "New: Cells keeps itself up to date",
+    text: "Cells now looks for new versions by itself and gets them ready, so you only choose when to restart. File › Account › Update Options checks now, shows what's new, or turns updates off.",
+    target: "File",
+    needs: "updates",
   },
 ]
 

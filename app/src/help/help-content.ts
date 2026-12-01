@@ -125,6 +125,14 @@ const EXTRA: Record<string, { command?: string; where?: string; keywords: string
     where: "Chart Design › Location (select a chart first)",
     keywords: "chart sheet move chart f11 new sheet object in full window",
   },
+  "ai-built-in": {
+    where: "File › Options › AI › Built-in model (Linux)",
+    keywords: "ai built in builtin model local offline download qwen llama engine graphics card gpu private on device",
+  },
+  updates: {
+    where: "File › Account › Update Options",
+    keywords: "update updates new version automatic upgrade download install restart what's new turn off disable",
+  },
 }
 
 export const FEATURE_TOPICS: FeatureTopic[] = FEATURE_HINTS.map((hint) => ({

@@ -1005,8 +1005,9 @@ sweep and digital signatures stay for later). In this order, one commit per part
   a `.deb` and the Flatpak are left to the system and only told a newer version is out. File › Account › Cells
   Updates and Excel's message bar (docs/release.md, "Updates"). The updater and Android key secrets are in the repository
   (2026-12-01); still to see: a real update between two releases on each system.
-- ⬜ 4. Version 0.11.0 with its release notes (including that Cells now updates itself; the first version with the
-  updater is installed by hand) and hints for the new special features.
+- ✅ 4. Version 0.11.0 with its release notes (including that Cells now updates itself; the first version with the
+  updater is installed by hand) and hints for the new special features. Done 2026-12-01: hints for the built-in model
+  (on Linux only) and for updates (where Cells has them), as a hint may now need a feature only some systems have.
 
 ## 4. Verifying against Excel (all phases)
 

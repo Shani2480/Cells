@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Version 0.11.0 (Phase 11, part 4)
+
+**Built:** 0.11.0 in `package.json`, `tauri.conf.json` and `Cargo.toml` (Android's versionCode follows, 11000), its
+release notes, and two hints: the built-in model (`needs: "builtin-ai"`, Linux only) and updates (`needs: "updates"`,
+pointing at the File tab, which now has the name "File" for hints and screen readers).
+
+**Checked:** the release-notes test (the newest notes are this version's), the hints test (targets exist, each hint
+only where its feature is).
+
 ## 2026-12-01 — Phone and tablet touches (Phase 11, part 3)
 
 **Built**

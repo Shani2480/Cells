@@ -286,6 +286,7 @@ export function Ribbon({
           <button
             type="button"
             className="ribbon-file"
+            aria-label="File"
             onMouseDown={(event) => event.preventDefault()}
             onClick={onFile}
           >

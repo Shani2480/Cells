@@ -6,7 +6,7 @@ import { buildRegistry } from "@/ribbon/commands"
 import { useSettings } from "@/settings/settings"
 import { DEFAULT_SETTINGS } from "@/settings/shared"
 import { FIRST_HINT_MS, FeatureHints, NEXT_HINT_MS } from "./FeatureHints"
-import { FEATURE_HINTS, nextHint } from "./feature-hints"
+import { FEATURE_HINTS, hasFeature, nextHint } from "./feature-hints"
 
 /** A control as the browser lays it out (jsdom gives every element an empty box). */
 function control(label: string) {
@@ -30,6 +30,15 @@ afterEach(() => {
 })
 
 describe("feature hints", () => {
+  it("a feature only some systems have is hinted only there", () => {
+    const linux = { os: "linux", ai: { local: {} }, updates: {} }
+    expect(hasFeature(linux, "builtin-ai") && hasFeature(linux, "updates")).toBe(true)
+    // Android has the engine's commands but can't run it; a browser has no updates.
+    expect(hasFeature({ os: "android", ai: { local: {} }, updates: {} }, "builtin-ai")).toBe(false)
+    expect(hasFeature({ os: "web", ai: {} }, "updates")).toBe(false)
+    expect(hasFeature({ os: "web" }, undefined)).toBe(true)
+  })
+
   it("introduce only special features, each as news, pointing at a control Cells has", () => {
     const ids = FEATURE_HINTS.map((hint) => hint.id)
     expect(new Set(ids).size).toBe(ids.length)
@@ -43,6 +52,7 @@ describe("feature hints", () => {
       readFileSync(resolve(__dirname, "../grid/QuickAnalysis.tsx"), "utf8"),
       readFileSync(resolve(__dirname, "../shell/PivotFieldsPane.tsx"), "utf8"),
       readFileSync(resolve(__dirname, "../shell/WorkbookSwitcher.tsx"), "utf8"),
+      readFileSync(resolve(__dirname, "../ribbon/Ribbon.tsx"), "utf8"),
     ].join("\n")
     for (const hint of FEATURE_HINTS) {
       expect(hint.title.startsWith("New: "), hint.id).toBe(true)
@@ -58,7 +68,8 @@ describe("feature hints", () => {
     const shown = (target: string) => target === "AI Tools" || target === "New Window"
     expect(nextHint(FEATURE_HINTS, [], shown)?.id).toBe("ai-tools")
     expect(nextHint(FEATURE_HINTS, ["ai-tools"], shown)?.id).toBe("new-window")
-    expect(nextHint(FEATURE_HINTS, ["ai-tools", "new-window"], shown)).toBeNull()
+    expect(nextHint(FEATURE_HINTS, ["ai-tools", "new-window"], shown)?.id).toBe("ai-built-in")
+    expect(nextHint(FEATURE_HINTS, ["ai-tools", "new-window", "ai-built-in"], shown)).toBeNull()
   })
 
   it("show one at a time after a while, go for good on a tap, and wait before the next", () => {

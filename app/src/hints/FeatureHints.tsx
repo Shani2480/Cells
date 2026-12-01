@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { updateSettings, useSettings } from "@/settings/settings"
-import { FEATURE_HINTS, nextHint, type FeatureHint } from "./feature-hints"
+import { usePlatform } from "@/platform/context"
+import { FEATURE_HINTS, hasFeature, nextHint, type FeatureHint } from "./feature-hints"
 import { pointAt, usePointer } from "./pointer"
 
 /** How long Cells is open before the first hint, and the pause after one is dismissed before the next. */
@@ -61,6 +62,7 @@ function place(hint: FeatureHint, target: HTMLElement, step?: string): Placed {
  * (`pointer.ts`), whatever the settings.
  */
 export function FeatureHints() {
+  const platform = usePlatform()
   const enabled = useSettings((s) => s.hintsEnabled)
   const dismissed = useSettings((s) => s.hintsDismissed)
   const ready = useSettings((s) => s.loaded && s.setupDone)
@@ -79,7 +81,8 @@ export function FeatureHints() {
         const target = hintTarget(pointed.target)
         if (target) next = place(pointed, target, pointed.step)
       } else if (Date.now() >= readyAt.current && !busy()) {
-        const hint = nextHint(FEATURE_HINTS, dismissed, (name) => hintTarget(name) !== null)
+        const hints = FEATURE_HINTS.filter((h) => hasFeature(platform, h.needs))
+        const hint = nextHint(hints, dismissed, (name) => hintTarget(name) !== null)
         const target = hint ? hintTarget(hint.target) : null
         if (hint && target) next = place(hint, target)
       }
@@ -98,7 +101,7 @@ export function FeatureHints() {
     tick()
     const timer = window.setInterval(tick, POLL_MS)
     return () => window.clearInterval(timer)
-  }, [enabled, ready, dismissed, pointed])
+  }, [enabled, ready, dismissed, pointed, platform])
 
   const shownId = placed?.hint.id
   const shownTarget = placed?.hint.target
