@@ -1,7 +1,7 @@
 import { InkEquationOffer } from "@/ink/InkEquationDialog"
 import { useEffect, useId, useState } from "react"
 import type { AiKeyStatus } from "@cells/platform"
-import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS } from "@/ai/client"
+import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS, providerLabel } from "@/ai/client"
 import { usePlatform } from "@/platform/context"
 import type { FieldsProps } from "./SettingsFields"
 import { LocalAiFields } from "./LocalAiFields"
@@ -100,9 +100,10 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
           type="checkbox"
           checked={value.aiEnabled}
           onChange={(e) =>
-            // Turned on with nothing chosen yet: the built-in model, which keeps everything on this computer.
+            // Turned on with nothing chosen yet: the built-in model, which keeps everything on this computer (not on a
+            // phone or tablet, which can't run it).
             onChange(
-              e.target.checked && !provider && platform.ai.local
+              e.target.checked && !provider && platform.ai.local && platform.os !== "android"
                 ? { aiEnabled: true, aiProvider: "builtin" }
                 : { aiEnabled: e.target.checked },
             )
@@ -128,7 +129,7 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
             {provider ? null : <option value="">Choose…</option>}
             {AI_PROVIDERS.map((p) => (
               <option key={p} value={p}>
-                {PROVIDER_LABELS[p]}
+                {providerLabel(p, platform.os)}
               </option>
             ))}
           </select>
@@ -215,7 +216,9 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
       ) : provider && value.aiEnabled ? (
         <p className="dialog-note">
           {LOCAL_PROVIDERS.includes(provider)
-            ? "Runs on this computer: your cells stay here."
+            ? platform.os === "android"
+              ? "Runs on your own computer: your cells stay on your network."
+              : "Runs on this computer: your cells stay here."
             : `The cells a tool is about are sent to ${PROVIDER_LABELS[provider]}.`}{" "}
           Inkspire uses the same choice and keys.
         </p>

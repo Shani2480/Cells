@@ -14,6 +14,18 @@ export const PROVIDER_LABELS: Record<AiProviderName, string> = {
 /** Where on-device models run; the cloud ones get the cells sent to another company. */
 export const LOCAL_PROVIDERS: AiProviderName[] = ["builtin", "ollama", "lmstudio"]
 
+/**
+ * A provider's name in the AI settings. On a phone or tablet nothing runs on the device itself: Ollama and LM Studio
+ * run on a computer on the network, and the built-in model only in the desktop app.
+ */
+export function providerLabel(provider: AiProviderName, os: string): string {
+  if (os !== "android") return PROVIDER_LABELS[provider]
+  if (provider === "builtin") return "Built-in model (computers only)"
+  if (provider === "ollama") return "Ollama (on a computer on your network)"
+  if (provider === "lmstudio") return "LM Studio (on a computer on your network)"
+  return PROVIDER_LABELS[provider]
+}
+
 /** Where requests go with these settings, or what's missing. */
 export function aiTarget(
   s: Pick<SharedSettings, "aiProvider" | "aiModels" | "aiAddresses">,

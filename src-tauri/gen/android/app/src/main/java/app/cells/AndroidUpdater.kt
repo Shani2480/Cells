@@ -71,6 +71,10 @@ class AndroidUpdater(private val context: Context, private val webView: WebView)
         if (readyApk()?.name == apkName(version)) return@execute publish(available.put("phase", "ready"))
         publish(available)
         if (download) fetchApk()
+      } catch (_: NotPublished) {
+        // No release has an Android update yet (or this one's is still being built): nothing newer to get.
+        found = null
+        publish(JSONObject().put("phase", "none").put("checkedAt", System.currentTimeMillis()))
       } catch (error: Exception) {
         publish(failure("Cells couldn't reach GitHub to look for updates. Check the internet connection.", error))
       }
@@ -201,6 +205,9 @@ class AndroidUpdater(private val context: Context, private val webView: WebView)
     webView.post { webView.evaluateJavascript("window.__cellsUpdate && window.__cellsUpdate($text)", null) }
   }
 
+  /** GitHub has no such file: the newest release came without it. */
+  private class NotPublished : Exception("Not published.")
+
   private fun open(address: String): HttpURLConnection {
     var url = URL(address)
     // GitHub sends release files from another host; follow its redirects (HTTPS only).
@@ -220,6 +227,7 @@ class AndroidUpdater(private val context: Context, private val webView: WebView)
         return conn
       } else {
         conn.disconnect()
+        if (code == 404) throw NotPublished()
         throw IllegalStateException("GitHub answered $code.")
       }
     }

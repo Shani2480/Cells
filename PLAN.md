@@ -999,7 +999,7 @@ sweep and digital signatures stay for later). In this order, one commit per part
   `android` branch any more (the release builds the `.apk` from `main`); a finger takes a split bar from 12 px away and
   drags it; a double tap on a chart formats the part tapped; Find and Replace gets the keyboard's Search key and no
   capital or correction (and Enter that ends a word in an input method no longer presses OK); the AI settings say
-  why a phone or tablet can't run the built-in model. Still to do on the devices (verify-list, Phase 11): the pen.
+  why a phone or tablet can't run the built-in model. Checked on the Pixel the same day; still to do on the Pad (verify-list, Phase 11): the pen.
 - ✅ 3b. Updates (asked 2026-12-01, not Google Play): Cells updates itself from its GitHub releases — the Windows
   setup, macOS app and AppImage through Tauri's signed updater, Android through its own `.apk` and PackageInstaller;
   a `.deb` and the Flatpak are left to the system and only told a newer version is out. File › Account › Cells

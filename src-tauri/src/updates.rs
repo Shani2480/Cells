@@ -158,6 +158,9 @@ pub async fn update_check<R: Runtime>(
     };
     let update = match found {
         Ok(update) => update,
+        // GitHub didn't send a latest.json (in practice a 404: the newest release came before the updater, or is
+        // still being built): nothing newer to get; the next check is in 12 hours.
+        Err(error) if not_published(&error) => None,
         Err(error) => return Ok(failed(&app, friendly(&error))),
     };
     let Some(update) = update else {
@@ -290,6 +293,11 @@ pub fn install_on_exit<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// The updater's answer when GitHub has no `latest.json` for the newest release (a 404).
+fn not_published(error: &str) -> bool {
+    error.to_ascii_lowercase().contains("valid release json")
+}
+
 /// The updater's errors, in words for the Account page.
 fn friendly(error: &str) -> String {
     let lower = error.to_ascii_lowercase();
@@ -345,5 +353,9 @@ mod tests {
     fn errors_in_words() {
         assert!(friendly("error sending request: dns error").contains("couldn't reach GitHub"));
         assert!(friendly("InvalidSignature").contains("signature"));
+        assert!(not_published(
+            "Could not fetch a valid release JSON from the remote"
+        ));
+        assert!(!not_published("error sending request: dns error"));
     }
 }

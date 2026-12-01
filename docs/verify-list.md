@@ -218,9 +218,12 @@ Phase 3, added at the end:
       same model as installed (and the other way round).
 - [ ] Updates end to end, between two published releases: AppImage, Windows setup (passive), macOS app swap, Android
       (the first-install prompt, then a quiet one on Android 12+); a `.deb` and the Flatpak only told.
-- [ ] On the OnePlus Pad and the Pixel (no device was connected on 2026-12-01): drag a split bar with a finger, double
-      tap a chart's title to format it, Ink Equation with the pen, Find and Replace with the on-screen keyboard (Search
-      key, no capital or correction), and File › Options › AI saying the built-in model can't run on Android.
+- [x] On the Pixel (0.11.0 debug, 2026-12-01, real `adb` touches): a finger 10 px from the split bar drags it (228 →
+      120 px); one tap selects a chart, a double tap opens its Format pane; Find and Replace shows Gboard's Search key,
+      types lowercase, and Search runs Find Next (A3 → A1); Options › AI names the providers for a phone and says why
+      the built-in model can't run; Account › Update Now says "You're up to date" while no release has an Android
+      manifest.
+- [ ] On the OnePlus Pad: Ink Equation with the pen, and the same touches at tablet size.
 
 ## Not built in Phase 1 (noted for later phases)
 

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — 0.11.0 checked on the Pixel
+
+**Fixed:** with no update manifest on GitHub yet (a 404: 0.10.0 came before the updater), Account said Cells
+couldn't reach GitHub; Android and the desktop now say "You're up to date". On Android the AI settings no longer say
+"on this computer": the built-in model reads "computers only", Ollama and LM Studio "on a computer on your network",
+and turning AI on no longer picks the built-in model there.
+
+**Checked** on the Pixel with real touches (verify-list, Phase 11): split bar drag, chart double tap, Find and
+Replace with Gboard, the AI settings, Update Now. **Open:** the Pad and its pen.
+
 ## 2026-12-01 — Version 0.11.0 (Phase 11, part 4)
 
 **Built:** 0.11.0 in `package.json`, `tauri.conf.json` and `Cargo.toml` (Android's versionCode follows, 11000), its
