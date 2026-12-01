@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Version 0.13.2
+
+**Fixed:** `src-tauri/src/ai.rs` refused every Ollama address but this computer's ("Ollama is limited to this
+computer."), so a server on the network couldn't be used from a computer, phone or tablet. `ollama_base` now takes
+http on the local network and https anywhere, and adds "http://" when it's left out. Inkspire I20.
+
 ## 2026-12-01 — Version 0.13.1 (fixes from the Mac)
 
 **Fixed:** the setup's AI step overflowed the dialog on a Mac once the built-in model's fields showed (it now grows,

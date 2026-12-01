@@ -6,6 +6,13 @@ export type ReleaseNote = { version: string; date: string; notes: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.13.2",
+    date: "2026-12-01",
+    notes: [
+      'Ollama on another computer works: File › Options › AI no longer says "Ollama is limited to this computer" when the address is a server on your network, such as 192.168.1.20:11434 ("http://" can be left out). A server outside your network has to use https.',
+    ],
+  },
+  {
     version: "0.13.1",
     date: "2026-12-01",
     notes: [

@@ -1,6 +1,6 @@
 [package]
 name = "cells"
-version = "0.13.1"
+version = "0.13.2"
 description = "Cells spreadsheet"
 authors = ["The Cells authors"]
 license = "MIT"

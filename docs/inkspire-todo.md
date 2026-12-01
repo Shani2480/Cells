@@ -95,3 +95,7 @@ Work for the **Inkspire** project, not this repo. Collected here so it can be pi
       in chart XML (`a:gradFill`, `a:effectLst`, a title's and legend's `c:spPr`, `a:ln` in the text properties),
       read back by `readChartSpace`. Word's Format tab can offer the same Shape Styles, Gradient, Shape Effects and
       Text Outline for charts (Cells' `app/src/ribbon/chart-format-commands.tsx`).
+- [ ] I20. **Ollama on the local network.** Cells' `src-tauri/src/ai.rs` `ollama_base` no longer refuses an Ollama
+      server that isn't this computer ("Ollama is limited to this computer."): http works on the local network
+      (private IPv4, `.local` and single-label names, as `compatible_base` already allowed), https anywhere, and
+      "http://" is added when left out. Inkspire's `ai.rs` has the same check; copy the change.

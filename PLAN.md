@@ -1076,6 +1076,8 @@ order, one commit per part.
 - ✅ 0.13.1 (2026-12-01), fixes reported from the Mac: the setup's AI step grows and scrolls instead of running off
   the dialog; an Ollama or LM Studio server on another computer is named by its address, not "on this computer";
   Check for Updates… in the macOS menu bar (Cells and Help menus).
+- ✅ 0.13.2 (2026-12-01): Ollama on a server on the local network is accepted (the desktop and Android shells
+  refused any address but this computer's).
 
 ## 4. Verifying against Excel (all phases)
 

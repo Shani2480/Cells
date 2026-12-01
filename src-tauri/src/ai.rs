@@ -583,6 +583,7 @@ fn compatible_base(base_url: Option<&str>) -> Result<String, String> {
 
 fn is_local_host(host: &str) -> bool {
     if matches!(host, "localhost" | "[::1]" | "::1")
+        || (!host.is_empty() && !host.contains('.') && !host.contains(':'))
         || host.ends_with(".local")
         || host.ends_with(".localhost")
     {
@@ -594,25 +595,29 @@ fn is_local_host(host: &str) -> bool {
     }
 }
 
+/// Ollama's base: this computer by default, a server on the local network over http (an address such as
+/// 192.168.1.20:11434 or nas.local:11434, "http://" added when left out), or one further away over https only.
 fn ollama_base(base_url: Option<&str>) -> Result<String, String> {
     let base = base_url.unwrap_or("").trim().trim_end_matches('/');
     let base = if base.is_empty() {
-        "http://127.0.0.1:11434"
+        "http://127.0.0.1:11434".to_string()
+    } else if base.contains("://") {
+        base.to_string()
     } else {
-        base
+        format!("http://{base}")
     };
-    let url = reqwest::Url::parse(base)
+    let url = reqwest::Url::parse(&base)
         .map_err(|_| "The Ollama address is not a valid URL.".to_string())?;
-    if url.scheme() != "http" && url.scheme() != "https" {
-        return Err("Ollama must use http or https.".into());
+    let host = url.host_str().unwrap_or("").to_string();
+    match url.scheme() {
+        "https" => {}
+        "http" if is_local_host(&host) => {}
+        "http" => {
+            return Err("Ollama on a server outside your local network has to use https.".into());
+        }
+        _ => return Err("Ollama must use http or https.".into()),
     }
-    if !matches!(
-        url.host_str().unwrap_or(""),
-        "localhost" | "127.0.0.1" | "[::1]" | "::1"
-    ) {
-        return Err("Ollama is limited to this computer.".into());
-    }
-    Ok(base.to_string())
+    Ok(base)
 }
 
 fn ollama_has_model(body: &str, model: &str) -> bool {
@@ -873,6 +878,25 @@ mod tests {
         assert!(compatible_base(Some("https://user:pw@example.com/v1")).is_err());
         assert!(ollama_base(Some("http://example.com:11434")).is_err());
         assert_eq!(ollama_base(None).unwrap(), "http://127.0.0.1:11434");
+        // A server on the local network, with or without "http://".
+        assert_eq!(
+            ollama_base(Some("http://192.168.1.20:11434/")).unwrap(),
+            "http://192.168.1.20:11434"
+        );
+        assert_eq!(
+            ollama_base(Some("192.168.1.20:11434")).unwrap(),
+            "http://192.168.1.20:11434"
+        );
+        assert_eq!(
+            ollama_base(Some("http://nas.local:11434")).unwrap(),
+            "http://nas.local:11434"
+        );
+        assert_eq!(
+            ollama_base(Some("http://nas:11434")).unwrap(),
+            "http://nas:11434"
+        );
+        assert!(ollama_base(Some("https://ollama.example.com")).is_ok());
+        assert!(ollama_base(Some("ftp://192.168.1.20")).is_err());
         assert_eq!(clean_model(Some(" "), "x").unwrap(), "x");
         assert!(clean_model(Some("bad model"), "x").is_err());
         assert!(ollama_has_model(
