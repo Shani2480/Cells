@@ -2,6 +2,7 @@
 //! workbook engine lives in TypeScript (packages/core and packages/io).
 
 mod ai;
+mod local_ai;
 #[cfg(desktop)]
 mod menu;
 mod screenshot;
@@ -555,12 +556,20 @@ pub fn run() {
             ai::ai_test,
             ai::ai_key_status,
             ai::ai_save_key,
+            local_ai::local_ai_status,
+            local_ai::local_ai_install,
+            local_ai::local_ai_cancel_install,
+            local_ai::local_ai_remove,
             screenshot::take_screenshot,
             web::fetch_url
         ])
         .build(tauri::generate_context!())
         .expect("error while running Cells")
         .run(|_app, _event| {
+            // The built-in engine goes with the app.
+            if let tauri::RunEvent::Exit = _event {
+                local_ai::shutdown();
+            }
             // macOS hands files opened from the Finder (or dropped on the Dock icon) to the running app as an event,
             // not as arguments. cells:// links come through the deep-link plugin instead.
             #[cfg(target_os = "macos")]

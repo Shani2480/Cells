@@ -83,7 +83,8 @@ export type Platform = {
 
 /** Where an AI request goes: the providers Inkspire uses (LM Studio is an OpenAI-compatible endpoint). */
 export type AiTarget = {
-  provider: "openai" | "anthropic" | "ollama" | "compatible"
+  /** builtin: the engine the desktop app runs itself (Inkspire's, `LocalAiPort`); `model` is its model's id. */
+  provider: "openai" | "anthropic" | "ollama" | "compatible" | "builtin"
   /** Blank: the provider's default. */
   model?: string
   baseUrl?: string
@@ -114,6 +115,38 @@ export interface AiPort {
   keyStatus(): Promise<AiKeyStatus | null>
   /** Saves a key (empty removes it); resolves with where it went: "keyring", "file" or "none". */
   saveKey(provider: "openai" | "anthropic" | "compatible", key: string): Promise<string>
+  /** The built-in engine, where the shell can run one (the desktop app). */
+  readonly local?: LocalAiPort
+}
+
+/** One of the built-in engine's models. */
+export type LocalAiModel = { id: string; label: string; size: number; installed: boolean; default: boolean }
+
+/** The built-in engine on this computer (src-tauri/src/local_ai.rs, Inkspire's, with Inkspire's files). */
+export type LocalAiStatus = {
+  /** False where there's no build of the engine; `reason` says so. */
+  supported: boolean
+  reason: string
+  /** The build used: "vulkan" on a discrete graphics card, "cpu" otherwise. */
+  backend: "vulkan" | "cpu"
+  engineInstalled: boolean
+  /** The engine download's size in bytes (when it isn't there yet). */
+  engineSize: number
+  models: LocalAiModel[]
+  running: boolean
+  installing: boolean
+}
+
+/** A download's progress: the engine first (when it isn't there), then the model. */
+export type LocalAiProgress = { stage: "engine" | "model"; label: string; received: number; total: number }
+
+export interface LocalAiPort {
+  status(): Promise<LocalAiStatus>
+  /** Downloads the engine (if needed) and the model, each checked against its pinned SHA-256. Rejects with why. */
+  install(modelId: string, onProgress: (p: LocalAiProgress) => void): Promise<void>
+  cancelInstall(): Promise<void>
+  /** Deletes the model's file (and with `engine`, the engine) from the disk; the other models stay. */
+  remove(modelId: string, engine?: boolean): Promise<void>
 }
 
 /**

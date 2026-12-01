@@ -4,6 +4,7 @@ import type { AiKeyStatus } from "@cells/platform"
 import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS } from "@/ai/client"
 import { usePlatform } from "@/platform/context"
 import type { FieldsProps } from "./SettingsFields"
+import { LocalAiFields } from "./LocalAiFields"
 import { AI_PROVIDERS, DEFAULT_ADDRESSES, type AddressedProvider, type AiProviderName } from "./shared"
 
 const DEFAULT_MODELS: Record<AiProviderName, string> = {
@@ -95,7 +96,18 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
       {recognition}
       <InkEquationOffer compact={compact} />
       <label className="settings-check">
-        <input type="checkbox" checked={value.aiEnabled} onChange={(e) => onChange({ aiEnabled: e.target.checked })} />
+        <input
+          type="checkbox"
+          checked={value.aiEnabled}
+          onChange={(e) =>
+            // Turned on with nothing chosen yet: the built-in model, which keeps everything on this computer.
+            onChange(
+              e.target.checked && !provider && platform.ai.local
+                ? { aiEnabled: true, aiProvider: "builtin" }
+                : { aiEnabled: e.target.checked },
+            )
+          }
+        />
         Turn on the AI tools (Home › AI Tools)
       </label>
       {!compact || value.aiEnabled ? (
@@ -190,10 +202,16 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
         </div>
       ) : null}
       {provider === "builtin" && value.aiEnabled ? (
-        <p className="dialog-note">
-          Inkspire's built-in model doesn't run in Cells yet. Choose Ollama or LM Studio to keep everything on this
-          computer, or a service you have a key for.
-        </p>
+        platform.ai.local ? (
+          <LocalAiFields
+            port={platform.ai.local}
+            model={value.aiModels.builtin ?? ""}
+            disabled={!value.aiEnabled}
+            onModel={(model) => onChange({ aiModels: { ...value.aiModels, builtin: model } })}
+          />
+        ) : (
+          <p className="dialog-note">The built-in model needs the Cells desktop app.</p>
+        )
       ) : provider && value.aiEnabled ? (
         <p className="dialog-note">
           {LOCAL_PROVIDERS.includes(provider)

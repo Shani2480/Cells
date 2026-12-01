@@ -92,6 +92,9 @@ describe("where requests go", () => {
     })
     expect(aiTarget({ ...base, aiProvider: "anthropic" })).toEqual({ provider: "anthropic", model: undefined })
     expect(aiTarget({ ...base, aiProvider: "" })).toHaveProperty("problem")
-    expect(aiTarget({ ...base, aiProvider: "builtin" })).toHaveProperty("problem")
+    expect(aiTarget({ ...base, aiProvider: "builtin", aiModels: { builtin: "qwen2.5-7b" } })).toEqual({
+      provider: "builtin",
+      model: "qwen2.5-7b",
+    })
   })
 })

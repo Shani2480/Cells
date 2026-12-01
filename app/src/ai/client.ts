@@ -3,7 +3,7 @@ import { DEFAULT_ADDRESSES, type AiProviderName, type SharedSettings } from "@/s
 
 /** The provider names as File › Options › AI shows them (Inkspire's names). */
 export const PROVIDER_LABELS: Record<AiProviderName, string> = {
-  builtin: "Inkspire's built-in model",
+  builtin: "Built-in model (on this computer)",
   ollama: "Ollama (on this computer)",
   lmstudio: "LM Studio (on this computer)",
   compatible: "OpenAI-compatible endpoint",
@@ -23,10 +23,7 @@ export function aiTarget(
     case "":
       return { problem: "Choose an AI provider in File › Options › AI." }
     case "builtin":
-      return {
-        problem:
-          "Inkspire's built-in model doesn't run in Cells yet. Choose Ollama, LM Studio or another provider in File › Options › AI.",
-      }
+      return { provider: "builtin", model }
     case "ollama":
       return { provider: "ollama", model, baseUrl: s.aiAddresses.ollama?.trim() || DEFAULT_ADDRESSES.ollama }
     case "lmstudio":

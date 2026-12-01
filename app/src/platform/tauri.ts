@@ -1,4 +1,13 @@
-import type { AiKeyStatus, AiPort, Platform, ScreenshotPort, SystemFacts } from "@cells/platform"
+import type {
+  AiKeyStatus,
+  AiPort,
+  LocalAiPort,
+  LocalAiProgress,
+  LocalAiStatus,
+  Platform,
+  ScreenshotPort,
+  SystemFacts,
+} from "@cells/platform"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager"
@@ -215,7 +224,28 @@ function tauriAi(): AiPort {
       invoke<string>("ai_save_key", { provider, key }).catch((error: unknown) => {
         throw new Error(String(error))
       }),
+    local: tauriLocalAi,
   }
+}
+
+const failure = (error: unknown) => {
+  throw new Error(String(error))
+}
+
+/** The built-in engine (src-tauri/src/local_ai.rs): downloads report `local-ai-progress` events. */
+const tauriLocalAi: LocalAiPort = {
+  status: () => invoke<LocalAiStatus>("local_ai_status").catch(failure),
+  async install(modelId, onProgress) {
+    const unlisten = await listen<LocalAiProgress>("local-ai-progress", (event) => onProgress(event.payload))
+    try {
+      await invoke("local_ai_install", { modelId }).catch(failure)
+    } finally {
+      unlisten()
+    }
+  },
+  cancelInstall: () => invoke<void>("local_ai_cancel_install").catch(failure),
+  remove: (modelId, engine = false) =>
+    invoke<void>("local_ai_remove", { modelId, removeEngine: engine }).catch(failure),
 }
 
 /**

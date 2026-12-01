@@ -13,6 +13,8 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
 
+use crate::local_ai;
+
 /// Inkspire's keyring service; the account is the provider ("openai", "anthropic", "compatible").
 const SERVICE: &str = "com.aiword.app.ai";
 /// Inkspire's app identifier: its fallback key file is `<config dir>/com.aiword.app/ai-keys.json`.
@@ -42,6 +44,8 @@ pub enum AiProvider {
     /// Any OpenAI-compatible endpoint (LM Studio, llama.cpp, vLLM, a company gateway): `base_url`, and a key when it
     /// wants one.
     Compatible,
+    /// The engine Cells runs itself, Inkspire's (see `local_ai`).
+    Builtin,
 }
 
 #[derive(Debug, Deserialize)]
@@ -418,6 +422,14 @@ async fn send_request(
             }
             builder.json(&chat_body(&model, system, message))
         }
+        AiProvider::Builtin => {
+            let base = local_ai::ensure_running(app, config.model.as_deref()).await?;
+            local_ai::touch();
+            http()
+                .post(format!("{base}/chat/completions"))
+                .header("accept", "text/event-stream")
+                .json(&chat_body("local", system, message))
+        }
     };
     let response = builder.send().await.map_err(http_failure)?;
     if response.status().is_success() {
@@ -435,6 +447,11 @@ pub async fn ai_test(
     provider_config: ProviderConfig,
 ) -> Result<String, String> {
     let config = provider_config;
+    if config.provider == AiProvider::Builtin {
+        local_ai::ensure_running(&app, config.model.as_deref()).await?;
+        local_ai::touch();
+        return Ok("The built-in engine is running.".into());
+    }
     let request =
         match config.provider {
             AiProvider::Openai => {
@@ -473,6 +490,7 @@ pub async fn ai_test(
                 }
                 request
             }
+            AiProvider::Builtin => unreachable!("answered above"),
         };
     let response = request.send().await.map_err(http_failure)?;
     let status = response.status();
@@ -492,7 +510,7 @@ pub async fn ai_test(
         }
         AiProvider::Openai => Ok("Connected to OpenAI.".into()),
         AiProvider::Anthropic => Ok("Connected to Anthropic.".into()),
-        AiProvider::Compatible => Ok("Connected to the endpoint.".into()),
+        AiProvider::Compatible | AiProvider::Builtin => Ok("Connected to the endpoint.".into()),
     }
 }
 
@@ -638,6 +656,7 @@ fn provider_message(status: reqwest::StatusCode, body: &str, provider: AiProvide
             AiProvider::Anthropic => "Anthropic rejected the API key.".into(),
             AiProvider::Ollama => "Ollama rejected the request.".into(),
             AiProvider::Compatible => "The endpoint rejected the API key.".into(),
+            AiProvider::Builtin => "The built-in engine rejected the request.".into(),
         };
     }
     if status.as_u16() == 429 {
@@ -936,5 +955,106 @@ mod tests {
             "{\"formula\": \"=SUM(B1:B2)\", \"explanation\": \"Prüft\"}"
         );
         assert_eq!(pieces.len(), 2);
+    }
+
+    /// The built-in engine for real, with Cells' own code: downloads the engine and a model into `CELLS_LIVE_ROOT`
+    /// (a scratch folder; the app itself uses Inkspire's), starts `llama-server` with the app's arguments and streams a
+    /// reply through the app's parser. A gigabyte or more on first run, so it is ignored:
+    /// `CELLS_LIVE_ROOT=/some/folder cargo test --lib live_builtin_engine -- --ignored --nocapture`
+    /// (`CELLS_LIVE_MODEL`: qwen2.5-1.5b, qwen2.5-3b or qwen2.5-7b; `CELLS_LIVE_KEEP=1` leaves the engine running on
+    /// port 18500 for the app-side check in app/src/ai/live.test.ts).
+    #[test]
+    #[ignore]
+    fn live_builtin_engine() {
+        use crate::local_ai;
+        let root =
+            std::path::PathBuf::from(std::env::var("CELLS_LIVE_ROOT").expect("CELLS_LIVE_ROOT"));
+        let model =
+            local_ai::model_by_id(std::env::var("CELLS_LIVE_MODEL").ok().as_deref()).unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        runtime.block_on(async {
+            let last = std::sync::Mutex::new(0u64);
+            let emit = |stage: &'static str, label: &str, got: u64, total: u64| {
+                let step = got * 10 / total.max(1);
+                let mut seen = last.lock().unwrap();
+                if step != *seen {
+                    *seen = step;
+                    eprintln!("{stage} {label}: {} / {} MB", got >> 20, total >> 20);
+                }
+            };
+            local_ai::install_into(&root, std::env::consts::ARCH, model, &emit)
+                .await
+                .unwrap();
+        });
+        let backend = local_ai::pick_backend(
+            local_ai::vulkan_available(),
+            root.join("vulkan-failed").exists(),
+        );
+        let server = local_ai::find_server(&local_ai::engine_dir(&root, backend)).unwrap();
+        let keep = std::env::var("CELLS_LIVE_KEEP").is_ok();
+        let port = if keep {
+            18_500
+        } else {
+            18_000 + (std::process::id() % 400) as u16
+        };
+        let model_path = local_ai::models_dir(&root).join(model.file);
+        let log = std::fs::File::create(root.join("engine-live-test.log")).unwrap();
+        let mut child = std::process::Command::new(&server)
+            .args(local_ai::server_args(
+                &model_path,
+                model.context,
+                port,
+                backend,
+            ))
+            .env("LD_LIBRARY_PATH", server.parent().unwrap())
+            .stdout(log.try_clone().unwrap())
+            .stderr(log)
+            .spawn()
+            .unwrap();
+        let reply = runtime.block_on(async {
+            let base = format!("http://127.0.0.1:{port}");
+            let client = reqwest::Client::new();
+            let loading = std::time::Instant::now();
+            loop {
+                let ok = client.get(format!("{base}/health")).send().await;
+                if ok.map(|r| r.status().is_success()).unwrap_or(false) {
+                    break;
+                }
+                assert!(
+                    loading.elapsed().as_secs() < 240,
+                    "the engine did not start"
+                );
+                tokio::time::sleep(Duration::from_millis(300)).await;
+            }
+            eprintln!("{backend:?} engine ready in {:?}", loading.elapsed());
+            let asked = std::time::Instant::now();
+            let response = client
+                .post(format!("{base}/v1/chat/completions"))
+                .json(&chat_body(
+                    "local",
+                    "You write Excel formulas. Reply with the formula only.",
+                    &user_message(
+                        "Add up the costs in column B.",
+                        "A1: Item | B1: Cost\nA2: Rent | B2: 1200",
+                    ),
+                ))
+                .send()
+                .await
+                .unwrap();
+            assert!(response.status().is_success(), "{}", response.status());
+            let text = read_reply(response, AiProvider::Builtin, |_| {})
+                .await
+                .unwrap();
+            eprintln!("--- reply in {:?}: {text}", asked.elapsed());
+            text
+        });
+        if keep {
+            eprintln!("engine left running on port {port} (pid {})", child.id());
+            std::mem::forget(child);
+        } else {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        assert!(reply.contains('='), "{reply}");
     }
 }

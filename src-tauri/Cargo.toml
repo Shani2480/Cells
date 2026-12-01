@@ -26,7 +26,11 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # AI tools (src/ai.rs): the providers Inkspire uses, and its keyring entries.
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 futures-util = "0.3"
-tokio = { version = "1", features = ["sync", "macros"] }
+tokio = { version = "1", features = ["sync", "macros", "process", "time", "fs", "io-util", "net", "rt"] }
+# The built-in engine (src/local_ai.rs, Inkspire's): download with a checksum, unpack the llama.cpp release, run it.
+sha2 = "0.10"
+flate2 = "1"
+tar = "0.4"
 keyring = { version = "3", default-features = false }
 tauri-plugin-opener = "2"
 
@@ -52,8 +56,13 @@ version = "3"
 default-features = false
 features = ["windows-native"]
 
+[target.'cfg(unix)'.dependencies]
+# The engine must not outlive the app (a parent-death signal, src/local_ai.rs).
+libc = "0.2"
+
 [dev-dependencies]
-tokio = { version = "1", features = ["rt", "macros", "time"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] }
+tempfile = "3"
 
 [profile.release]
 codegen-units = 1

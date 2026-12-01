@@ -6285,3 +6285,22 @@ button.rel-row:hover,
   width: 44px;
   height: 44px;
 }
+
+/* The built-in AI model in File › Options › AI (app/src/settings/LocalAiFields.tsx). */
+.local-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.local-ai-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.local-ai-status progress {
+  width: 160px;
+}

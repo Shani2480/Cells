@@ -14,8 +14,8 @@ export type ThemeChoice = "system" | "light" | "dark"
 
 /**
  * The AI providers, as Inkspire names them. `lmstudio` and `compatible` both talk to an OpenAI-compatible endpoint
- * (LM Studio just starts from its usual address); `builtin` is the engine Inkspire runs itself, which Cells can't
- * run yet.
+ * (LM Studio just starts from its usual address); `builtin` is the engine the desktop app runs itself, Inkspire's,
+ * with Inkspire's files (its model's id in `aiModels.builtin`).
  */
 export type AiProviderName = "builtin" | "ollama" | "lmstudio" | "compatible" | "openai" | "anthropic"
 export const AI_PROVIDERS: AiProviderName[] = ["builtin", "ollama", "lmstudio", "compatible", "openai", "anthropic"]
