@@ -1049,7 +1049,11 @@ order, one commit per part.
   without an outline colours their lines (filling them would make a blob). Checked: Excel 365 opens Cells' save of
   a recoloured icon without repair. Hint and Help topic "Colour your icons". Limits: no Graphics Effects, Change
   Graphic or Convert to Shape.
-- ⬜ 3. Format Picture › Crop: the picture's and the crop's size and position in the pane, as numbers.
+- ✅ 3. Format Picture › Crop: the picture's and the crop's size and position in the pane, as numbers. Done
+  2026-12-01: the Size group's launcher (Crop and Size) opens Crop with Excel's eight fields (Picture position:
+  width, height, offset X and Y from the frame's middle; Crop position: width, height, left, top), in inches or
+  centimetres as the ribbon's Height and Width; OK is one undo step, and a size of 0 or less is refused with a note.
+  Saved as every crop is (the picture's srcRect, Phase 8).
 - ⬜ 4. Chart parts as Excel formats them: gradient and picture fills, Shape Styles, Shape Effects (shadow, glow,
   soft edges) and WordArt (text fill and outline) on the chart area, plot area, titles and legend, and fills for the
   title and legend boxes, all drawn and kept in .xlsx.

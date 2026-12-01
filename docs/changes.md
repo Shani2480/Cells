@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Format Picture › Crop fields (Phase 13, part 3)
+
+**Built:** Picture Format › Size's dialog launcher opens Crop: the whole picture's width, height and offset from the
+frame's middle, and the frame's width, height, left and top, as Excel's Format Picture pane has them; one undo step.
+
+**Checked:** unit tests (fields to crop and back, lengths in inches and centimetres, the dialog with a bad size and
+undo); the dialog and a crop made with it in the app, light and dark.
+
 ## 2026-12-01 — Graphics Format for icons (Phase 13, part 2)
 
 **Built:** the Graphics Format tab (instead of Picture Format) for icons and SVG pictures: Graphics Styles (a fill,

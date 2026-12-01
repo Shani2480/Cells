@@ -375,5 +375,13 @@ export function pictureAdjustCommands(): Command[] {
       enabled: adjustable,
       run: (env) => env.dialog(`formatPicture:${part}`),
     })),
+    {
+      id: "PictureCropOptions",
+      label: "Crop and Size",
+      description:
+        "Set the picture's crop as numbers: the whole picture's size and offset, and the frame's size and place.",
+      enabled: (env) => !!env.c.objects.croppable(),
+      run: (env) => env.dialog("formatPicture:crop"),
+    },
   ]
 }

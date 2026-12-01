@@ -1,9 +1,10 @@
 import { ARTISTIC_EFFECTS, type ArtisticEffect, type PictureAdjust } from "@cells/core"
 import { useState } from "react"
 import type { SheetController } from "@/sheet/controller"
+import { CropDialog } from "./CropDialog"
 import { Dialog } from "./Dialog"
 
-export type FormatPicturePart = "corrections" | "color" | "transparency" | "artistic"
+export type FormatPicturePart = "corrections" | "color" | "transparency" | "artistic" | "crop"
 
 type Field = {
   key: "sharpen" | "bright" | "contrast" | "saturation" | "temperature" | "transparency"
@@ -17,7 +18,7 @@ type Field = {
   corrections: boolean
 }
 
-const FIELDS: Record<Exclude<FormatPicturePart, "artistic">, Field[]> = {
+const FIELDS: Record<Exclude<FormatPicturePart, "artistic" | "crop">, Field[]> = {
   corrections: [
     { key: "sharpen", label: "Sharpness", min: -100, max: 100, scale: 100, unit: "%", neutral: 0, corrections: true },
     { key: "bright", label: "Brightness", min: -100, max: 100, scale: 100, unit: "%", neutral: 0, corrections: true },
@@ -50,7 +51,7 @@ const FIELDS: Record<Exclude<FormatPicturePart, "artistic">, Field[]> = {
   ],
 }
 
-const TITLES: Record<FormatPicturePart, string> = {
+const TITLES: Record<Exclude<FormatPicturePart, "crop">, string> = {
   corrections: "Picture Corrections",
   color: "Picture Color",
   transparency: "Picture Transparency",
@@ -71,6 +72,7 @@ export function FormatPictureDialog({
   onClose: () => void
 }) {
   if (part === "artistic") return <ArtisticDialog controller={controller} onClose={onClose} />
+  if (part === "crop") return <CropDialog controller={controller} onClose={onClose} />
   return <AdjustDialog controller={controller} part={part} onClose={onClose} />
 }
 
@@ -219,7 +221,7 @@ function AdjustDialog({
   onClose,
 }: {
   controller: SheetController
-  part: Exclude<FormatPicturePart, "artistic">
+  part: Exclude<FormatPicturePart, "artistic" | "crop">
   onClose: () => void
 }) {
   const picture = controller.objects.adjustable()

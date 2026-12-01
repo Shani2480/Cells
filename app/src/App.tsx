@@ -1255,7 +1255,7 @@ function WorkbookWindow({
     else if (kind === "altText" && arg) setDialog({ kind: "altText", chartId: Number(arg) })
     else if (
       kind === "formatPicture" &&
-      (arg === "corrections" || arg === "color" || arg === "transparency" || arg === "artistic")
+      (arg === "corrections" || arg === "color" || arg === "transparency" || arg === "artistic" || arg === "crop")
     )
       setDialog({ kind: "formatPicture", part: arg })
     else if (kind === "openObject" && arg) void openObject(Number(arg))

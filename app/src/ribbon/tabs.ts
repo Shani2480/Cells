@@ -674,7 +674,7 @@ export const PICTURE_FORMAT: Tab = {
     { id: "GroupPictureStyles", label: "Picture Styles", columns: [smalls(S("PictureBorderColorPicker"))] },
     { id: "GroupPictureAccessibility", label: "Accessibility", columns: [L("ObjectAlternativeText")] },
     ARRANGE,
-    { ...SIZE, columns: [L("PictureCropTools", "Crop"), ...SIZE.columns] },
+    { ...SIZE, launcher: "PictureCropOptions", columns: [L("PictureCropTools", "Crop"), ...SIZE.columns] },
   ],
 }
 

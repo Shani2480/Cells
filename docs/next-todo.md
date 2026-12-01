@@ -269,7 +269,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 
 - [x] 1 .xls: data tables (TABLE) and sheet backgrounds (BITMAP)
 - [x] 2 Icons: Graphics Fill, Graphics Outline, Graphics Styles
-- [ ] 3 Format Picture › Crop fields
+- [x] 3 Format Picture › Crop fields
 - [ ] 4 Chart parts: gradients, Shape Styles, Shape Effects, WordArt, title and legend fills
 - [ ] 5 Spelling in charts, AutoCorrect in shapes
 - [ ] 6 0.13.0 release notes and hints

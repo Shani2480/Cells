@@ -4795,3 +4795,23 @@ html.is-phone .message-bar-text {
   white-space: pre-line;
   line-height: 1.5;
 }
+
+/* Format Picture › Crop: two groups of four labelled lengths. */
+.dialog-group.crop-fields {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.crop-fields .crop-field-row {
+  display: contents;
+}
+
+.crop-fields .crop-field-row > label {
+  text-align: start;
+}
+
+.crop-fields .crop-field-row > .dialog-field {
+  width: 100%;
+}
