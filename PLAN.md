@@ -1009,7 +1009,7 @@ sweep and digital signatures stay for later). In this order, one commit per part
   updater is installed by hand) and hints for the new special features. Done 2026-12-01: hints for the built-in model
   (on Linux only) and for updates (where Cells has them), as a hint may now need a feature only some systems have.
 
-### Phase 12 — The built-in AI engine on Windows and macOS (0.12.0) 🔄
+### Phase 12 — The built-in AI engine on Windows and macOS (0.12.0) ✅
 
 Chosen 2026-12-01 ("built in ai"). The engine of Phase 11 (Inkspire's pinned llama.cpp `llama-server`, the same
 Qwen2.5 models, the same shared folder) on the other two desktops. In this order, one commit per part.
@@ -1029,7 +1029,8 @@ Qwen2.5 models, the same shared folder) on the other two desktops. In this order
   on docs/verify-list.md. Inkspire's copy of the engine gets the same change (docs/inkspire-todo.md). Done
   2026-12-01: the engine in the VM answered with `=SUM(A1:A10)`; Cells' own Windows setup and a Mac are on the
   verify list (I18 in docs/inkspire-todo.md).
-- ⬜ 3. Version 0.12.0 with its release notes and the hint's new wording.
+- ✅ 3. Version 0.12.0 with its release notes and the hint's new wording. Done 2026-12-01: the "AI built into
+  Cells" hint keeps its words (they never said Linux) and now shows on Windows and macOS, where it is news.
 
 ## 4. Verifying against Excel (all phases)
 

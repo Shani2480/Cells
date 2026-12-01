@@ -263,7 +263,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 
 - [x] 1 Engine builds for Windows (Vulkan/CPU, x64/Arm) and macOS (Metal/CPU), unpacking, process lifetime
 - [x] 2 Settings, setup and hint on every desktop; Windows check in the Office VM; Inkspire to-do
-- [ ] 3 0.12.0 release notes and hint
+- [x] 3 0.12.0 release notes and hint
 
 ## Later (from Phase 7)
 

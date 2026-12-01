@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Version 0.12.0 (Phase 12, part 3)
+
+**Built:** 0.12.0 in `package.json`, `tauri.conf.json` and `Cargo.toml` (Android's versionCode follows, 12000) and
+its release note: the built-in model on Windows and a Mac. The built-in model's hint now shows there too.
+
+**Checked:** the release-notes test; the whole test suite.
+
 ## 2026-12-01 — The built-in engine on Windows and macOS (Phase 12, parts 1 and 2)
 
 **Built:** `local_ai.rs` knows the Windows (Vulkan/CPU, x64/Arm) and macOS (Metal on Apple silicon, CPU on Intel)

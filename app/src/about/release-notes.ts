@@ -6,6 +6,13 @@ export type ReleaseNote = { version: string; date: string; notes: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.12.0",
+    date: "2026-12-01",
+    notes: [
+      "AI built into Cells now works on Windows and on a Mac too, not only on Linux. Choose Built-in model in File › Options › AI: it downloads once (1.1 to 4.7 GB, by the model you pick), works offline after that, and nothing leaves your computer. It uses the graphics card on a PC that has one and the graphics chip on a Mac with Apple silicon, and the processor otherwise. Inkspire uses the same download.",
+    ],
+  },
+  {
     version: "0.11.0",
     date: "2026-12-01",
     notes: [
