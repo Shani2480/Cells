@@ -75,6 +75,8 @@ export function Dialog({
         onKeyDown={(event) => {
           // A dialog opened over this one (through a portal) handled it already.
           if (event.defaultPrevented) return
+          // Enter that finishes a word in an input method (a phone's keyboard, Japanese…) only finishes the word.
+          if (event.nativeEvent.isComposing) return
           if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement && event.target.type === "button")) {
             event.preventDefault()
             onAccept()

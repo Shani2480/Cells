@@ -67,6 +67,9 @@ describe("split panes", () => {
     const l = layout()
     expect(hitTest(c, l, l.originX, 200)).toEqual({ zone: "split", x: true, y: false })
     expect(hitTest(c, l, l.originX, l.originY)).toEqual({ zone: "split", x: true, y: true })
+    // A finger takes the bar from a little way off; a mouse doesn't.
+    expect(hitTest(c, l, l.originX + 10, 200, true)).toEqual({ zone: "split", x: true, y: false })
+    expect(hitTest(c, l, l.originX + 10, 200).zone).not.toBe("split")
     c.moveSplit(200, c.split!.height)
     expect(c.split!.width).toBe(200)
     c.moveSplit(SPLIT_MIN - 1, c.split!.height)

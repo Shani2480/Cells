@@ -66,6 +66,17 @@ function useSheetClearOnPhone(inside: RefObject<HTMLElement | null>, controller:
  * Find and Replace (Ctrl+F, Ctrl+H): modeless, as Excel's, so the sheet can be clicked while it's open. Options >>
  * shows Within, Search, Look in, Match case and Match entire cell contents; Find All lists every match.
  */
+/**
+ * A phone's keyboard: its action key reads Search (Enter is Find Next), and it types what was typed, without a
+ * capital first letter or a correction (which Match case and Match entire cell contents would take at its word).
+ */
+const PHONE_KEYS = {
+  enterKeyHint: "search",
+  autoCapitalize: "off",
+  autoCorrect: "off",
+  spellCheck: false,
+} as const
+
 export function FindReplaceDialog({
   controller,
   tab: initialTab,
@@ -151,6 +162,7 @@ export function FindReplaceDialog({
               value={o.text}
               data-autofocus
               aria-label="Find what"
+              {...PHONE_KEYS}
               onChange={(e) => {
                 set({ text: e.target.value })
                 setFound(null)
@@ -166,6 +178,7 @@ export function FindReplaceDialog({
                 className="dialog-field"
                 value={replacement}
                 aria-label="Replace with"
+                {...PHONE_KEYS}
                 onChange={(e) => setReplacement(e.target.value)}
               />
             </label>

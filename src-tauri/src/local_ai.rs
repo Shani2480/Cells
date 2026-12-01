@@ -141,9 +141,16 @@ pub fn engine_asset(arch: &str, backend: Backend) -> Option<&'static EngineAsset
         .find(|asset| asset.arch == arch && asset.backend == backend)
 }
 
+/// Android lets no app start a program of its own, so the engine can't run on a phone or tablet.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+const ANDROID_REASON: &str = "A phone or tablet can't run the built-in model: Android doesn't let apps start one. \
+Use an AI service with a key, or LM Studio (a compatible endpoint) on a computer on your network.";
+
 fn supported_here() -> Result<&'static str, String> {
     if cfg!(target_os = "linux") && matches!(std::env::consts::ARCH, "x86_64" | "aarch64") {
         Ok(std::env::consts::ARCH)
+    } else if cfg!(target_os = "android") {
+        Err(ANDROID_REASON.to_string())
     } else {
         Err("The built-in engine is available on Linux for now. Use Ollama, a compatible endpoint or a cloud key here."
             .to_string())

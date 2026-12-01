@@ -12,6 +12,17 @@ function sheet() {
 }
 
 describe("Find and Replace dialog", () => {
+  it("on a phone the keyboard's key reads Search and nothing typed is capitalised or corrected", () => {
+    render(<FindReplaceDialog controller={sheet()} tab="replace" onClose={() => {}} />)
+    for (const name of ["Find what", "Replace with"]) {
+      const field = screen.getByRole("textbox", { name })
+      expect(field.getAttribute("enterkeyhint")).toBe("search")
+      expect(field.getAttribute("autocapitalize")).toBe("off")
+      expect(field.getAttribute("autocorrect")).toBe("off")
+      expect(field.getAttribute("spellcheck")).toBe("false")
+    }
+  })
+
   it("Find Next, Options and Find All", () => {
     const c = sheet()
     render(<FindReplaceDialog controller={c} tab="find" onClose={() => {}} />)

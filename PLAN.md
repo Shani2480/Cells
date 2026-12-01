@@ -993,9 +993,13 @@ sweep and digital signatures stay for later). In this order, one commit per part
   .xlsx both ways, read by Excel 365 as set: scale types and colours, bar fill, border, axis and negative bars, icon
   criteria). Known limits: the 10 icon styles Cells draws (Excel has 20), no icon chosen per row, no Bar Direction;
   .ods files don't keep Show Bar Only or ">" yet.
-- ⬜ 3. Phone and tablet: the `android` branch brought up to 0.11.0; simple touch forms of what still needs a mouse
+- 🔄 3. Phone and tablet: the `android` branch brought up to 0.11.0; simple touch forms of what still needs a mouse
   (chart elements, dragging pane dividers); Ink Equation with a real pen on the tablet, Find and Replace with the
-  phone's keyboard, and the AI engine's absence on Android said plainly.
+  phone's keyboard, and the AI engine's absence on Android said plainly. Done 2026-12-01: Cells has no separate
+  `android` branch any more (the release builds the `.apk` from `main`); a finger takes a split bar from 12 px away and
+  drags it; a double tap on a chart formats the part tapped; Find and Replace gets the keyboard's Search key and no
+  capital or correction (and Enter that ends a word in an input method no longer presses OK); the AI settings say
+  why a phone or tablet can't run the built-in model. Still to do on the devices (verify-list, Phase 11): the pen.
 - ✅ 3b. Updates (asked 2026-12-01, not Google Play): Cells updates itself from its GitHub releases — the Windows
   setup, macOS app and AppImage through Tauri's signed updater, Android through its own `.apk` and PackageInstaller;
   a `.deb` and the Flatpak are left to the system and only told a newer version is out. File › Account › Cells

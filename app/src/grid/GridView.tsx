@@ -469,7 +469,7 @@ export function GridView({
     // A click on the sheet closes an open comment card (Excel).
     if (controller.annotations.open) controller.annotations.closeThread()
     const { x, y } = localPoint(event)
-    const hit = hitTest(controller, layout, x, y)
+    const hit = hitTest(controller, layout, x, y, touch)
     const shift = event.shiftKey
     const ctrl = platform.os === "macos" ? event.metaKey : event.ctrlKey
     if (event.button === 2) {
@@ -497,6 +497,11 @@ export function GridView({
     focusInput()
     if (touch) {
       canvasRef.current!.setPointerCapture(event.pointerId)
+      // A split bar follows the finger (its band is wider for a finger, see hitTest).
+      if (hit.zone === "split") {
+        dragRef.current = { kind: "split", x: hit.x, y: hit.y }
+        return
+      }
       if (hit.zone === "gripper") {
         // Stretch the selection from the opposite corner.
         const r = controller.selection.ranges[0]

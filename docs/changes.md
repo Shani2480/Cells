@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Phone and tablet touches (Phase 11, part 3)
+
+**Built**
+
+- Split bars: a finger takes one from 12 px away (a mouse still needs the bar) and drags it instead of panning
+  (`hitTest(…, touch)`, `SPLIT_TOUCH_REACH`).
+- Charts: a double tap formats the part tapped, as a double-click does (`ObjectLayer`, 350 ms).
+- Find and Replace: the phone keyboard's action key reads Search, and it neither capitalises nor corrects what is
+  typed. Every dialog: Enter that ends a word in an input method only ends the word.
+- Android: File › Options › AI says plainly that a phone or tablet can't run the built-in model, and what to use.
+
+**Checked:** Vitest (split bar reach, Find fields); a touch browser (Chrome with touch): one tap selects a chart, a
+double tap opens its Format pane; `cargo check` and the engine's tests.
+
+**Open:** the same on the Pad and the Pixel, and Ink Equation with the pen (no device connected; verify-list).
+
 ## 2026-12-01 — Conditional formatting rules finished (Phase 11, part 2)
 
 **Built**

@@ -174,6 +174,9 @@ type Gesture = {
  * one (Ctrl or Shift: one more), a drag moves the selected ones, the handles size (Shift keeps the proportions) and
  * the round handle turns (Shift: by 15°). A double-click types into a shape. Insert › Shapes waits here for a drag.
  */
+/** Two taps this close together are a double tap (Android's own double-tap timeout is 300 ms). */
+const DOUBLE_TAP_MS = 350
+
 export function ObjectLayer({
   controller,
   layout,
@@ -205,6 +208,8 @@ export function ObjectLayer({
     setDrawState(d)
   }
   const gesture = useRef<Gesture | null>(null)
+  /** A finger's last tap on a chart: a second one soon after on the same chart is a double-click (Format pane). */
+  const chartTap = useRef<{ id: string | number; time: number } | null>(null)
   const turnNow = useRef(turn)
   turnNow.current = turn
   const drawStart = useRef<{ x: number; y: number } | null>(null)
@@ -607,6 +612,15 @@ export function ObjectLayer({
               const picked = isChart(o) && single && event.button === 0 ? chartPartAt(event.target) : null
               begin(event, o, "move")
               if (isChart(o) && event.button === 0) controller.charts.setPart(picked ?? "chartArea")
+              // A finger has no double-click: a double tap on a chart formats the part tapped, as one would.
+              if (isChart(o) && event.pointerType === "touch") {
+                const last = chartTap.current
+                const now = Date.now()
+                if (last && last.id === o.id && now - last.time < DOUBLE_TAP_MS) {
+                  chartTap.current = null
+                  controller.charts.openFormatPane()
+                } else chartTap.current = { id: o.id, time: now }
+              }
             }}
             onPointerMove={(event) => timelineMove(event) || move(event)}
             onPointerUp={() => timelineEnd() || end()}

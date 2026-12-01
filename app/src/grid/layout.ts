@@ -256,19 +256,29 @@ export type Hit =
 
 const RESIZE_SLOP = 3
 
+/** How far from a split bar a finger may land and still take it (a bar is a few pixels wide). */
+export const SPLIT_TOUCH_REACH = 12
+
 /** The split bar under a point, if any. */
-function splitBarAt(layout: GridLayout, x: number, y: number): Hit | null {
+function splitBarAt(layout: GridLayout, x: number, y: number, touch: boolean): Hit | null {
   if (!layout.frozen?.split) return null
-  const reach = SPLIT_BAR / 2 + 1
+  const reach = touch ? SPLIT_TOUCH_REACH : SPLIT_BAR / 2 + 1
   const onX = layout.originX > layout.rowHeaderWidth && Math.abs(x - layout.originX) <= reach
   const onY = layout.originY > layout.headerHeight && Math.abs(y - layout.originY) <= reach
   return onX || onY ? { zone: "split", x: onX, y: onY } : null
 }
 
 /** What is under a point of the canvas (in CSS pixels). Points outside the cell area clamp to the nearest cell. */
-export function hitTest(controller: SheetController, layout: GridLayout, x: number, y: number): Hit {
+export function hitTest(
+  controller: SheetController,
+  layout: GridLayout,
+  x: number,
+  y: number,
+  /** A finger: split bars take a wider band. */
+  touch = false,
+): Hit {
   const sheet = controller.sheet
-  const bar = splitBarAt(layout, x, y)
+  const bar = splitBarAt(layout, x, y, touch)
   if (bar) return bar
   const inColHeader = y < layout.headerHeight
   const inRowHeader = x < layout.rowHeaderWidth
