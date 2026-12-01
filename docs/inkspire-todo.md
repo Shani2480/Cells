@@ -89,3 +89,9 @@ Work for the **Inkspire** project, not this repo. Collected here so it can be pi
       `engine-<app>.pid` to stop a left-over engine). Copy it over (the pid file name per app), and let Inkspire's
       settings offer the built-in model on those systems. The shared folder and the `vulkan-failed` marker are
       unchanged, so both apps keep using each other's downloads.
+- [ ] I19. **Chart boxes as Word formats them.** `packages/chart` (Inkspire's chart package) now has
+      `PartFormat.gradient`, `.effects` (shadow, glow, soft edges) and `.textOutline`, drawn by `renderChart` (the chart
+      area, plot area, title and legend; title and legend get a box when they have a fill, outline or effect) and kept
+      in chart XML (`a:gradFill`, `a:effectLst`, a title's and legend's `c:spPr`, `a:ln` in the text properties),
+      read back by `readChartSpace`. Word's Format tab can offer the same Shape Styles, Gradient, Shape Effects and
+      Text Outline for charts (Cells' `app/src/ribbon/chart-format-commands.tsx`).

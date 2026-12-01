@@ -44,6 +44,7 @@ import {
 import { chartCommands } from "./chart-commands"
 import { objectCommands } from "./object-commands"
 import { pictureAdjustCommands } from "./picture-adjust-commands"
+import { chartFormatCommands } from "./chart-format-commands"
 import { graphicsCommands } from "./graphics-commands"
 import { tableCommands } from "./table-commands"
 
@@ -426,6 +427,7 @@ export function allCommands(): Command[] {
     ...objectCommands(),
     ...pictureAdjustCommands(),
     ...graphicsCommands(),
+    ...chartFormatCommands(),
     ...pageLayoutCommands(),
     ...themeCommands(),
     ...windowCommands(),

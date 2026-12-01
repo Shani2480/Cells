@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Chart parts as Excel formats them (Phase 13, part 4)
+
+**Built:** Chart Format › Shape Styles, Shape Fill › Gradient, Shape Effects (shadow, glow, soft edges) and Text
+Outline, on the chart area, plot area, title and legend (Text Outline on every text part); the Format pane's Gradient
+fill. Drawn by @cells/chart and kept in .xlsx as Excel keeps them. Hint and Help topic.
+
+**Checked:** chart package tests (save and read, drawing), the commands (one undo step each, only the boxes take
+styles and effects), the galleries and a dressed chart in the app (light and dark), the Open XML SDK (0 errors),
+Excel 365 (opens without repair; its own save keeps every setting and Cells reads it back).
+
 ## 2026-12-01 — Format Picture › Crop fields (Phase 13, part 3)
 
 **Built:** Picture Format › Size's dialog launcher opens Crop: the whole picture's width, height and offset from the

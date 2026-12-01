@@ -1,5 +1,5 @@
 // A made-up corpus: workbooks built in code that cover what the xlsx reader and writer handle.
-import { defaultChartSpec } from "@cells/chart"
+import { defaultChartSpec, type ChartSpec } from "@cells/chart"
 import {
   chartRefsFor,
   consolidateOps,
@@ -300,6 +300,34 @@ export function charts(): Workbook {
     },
   ]
   return done(wb)
+}
+
+/** A chart dressed as the Format tab can: gradients, Shape Effects, title and legend boxes, text outlines. */
+export function chartLooks(): Workbook {
+  const wb = charts()
+  const spec = wb.sheets[0].charts[0].spec as unknown as ChartSpec
+  const sunrise = {
+    kind: "linear" as const,
+    angle: 90,
+    stops: [
+      { at: 0, color: "#ffe699" },
+      { at: 1, color: "#c55a11" },
+    ],
+  }
+  spec.format = {
+    chartArea: { gradient: { ...sunrise, angle: 45 }, effects: { shadow: true } },
+    plotArea: { gradient: { ...sunrise, kind: "radial", angle: 0 }, effects: { softEdge: 5 } },
+    title: {
+      fill: "#1f4e79",
+      line: "none",
+      color: "#ffffff",
+      textOutline: "#ffc000",
+      effects: { glow: { color: "#ffc000", size: 8 } },
+    },
+    legend: { fill: "#ffffff", line: "#2f5597", effects: { shadow: true } },
+    "axisTitle:value": { textOutline: "#00b050" },
+  }
+  return wb
 }
 
 /** Every print setting Cells writes: two sheets, a print area with titles, breaks, fit-to, headers and footers. */
@@ -620,6 +648,7 @@ export const samples: Record<string, () => Workbook> = {
   validation,
   tables,
   charts,
+  chartLooks,
   printing,
   big,
   empty,

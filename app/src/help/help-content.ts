@@ -73,6 +73,10 @@ const EXTRA: Record<string, { command?: string; where?: string; keywords: string
     where: "Graphics Format › Graphics Styles (select an icon first)",
     keywords: "icon icons svg graphic colour color recolour recolor fill outline graphics styles",
   },
+  "chart-looks": {
+    where: "Chart Format › Shape Styles and WordArt Styles (select a chart, then a part of it)",
+    keywords: "chart gradient shadow glow soft edges shape styles effects title legend box text outline wordart",
+  },
   "picture-corrections": {
     where: "Picture Format › Adjust (select a picture first)",
     keywords:

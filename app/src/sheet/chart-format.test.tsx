@@ -102,13 +102,38 @@ describe("chart Format: the picked part", () => {
     expect(spec.format.plotArea).toEqual({ fill: "#deebf7", line: "#2f5597", lineWidth: 1.5 })
   })
 
+  it("the Format pane gives a box a gradient fill and turns it", async () => {
+    const c = withData()
+    c.charts.insert()
+    c.charts.openFormatPane("plotArea")
+    await show(<ChartFormatPane controller={c} onDone={() => {}} />)
+    const radio = (text: string) =>
+      [...document.body.querySelectorAll("label")].find((l) => l.textContent === text)?.querySelector("input") ??
+      undefined
+    await click(radio("Gradient fill"))
+    expect(c.charts.partFormat("plotArea").gradient).toMatchObject({ kind: "linear", angle: 90 })
+    // The app draws the pane again after a change.
+    cleanup?.()
+    document.body.innerHTML = ""
+    await show(<ChartFormatPane controller={c} onDone={() => {}} />)
+    const direction = document.body.querySelector<HTMLSelectElement>('select[aria-label="Gradient direction"]')!
+    await act(async () => {
+      direction.value = "From Center"
+      direction.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(c.charts.partFormat("plotArea").gradient?.kind).toBe("radial")
+    await click(radio("Solid fill"))
+    expect(c.charts.partFormat("plotArea").gradient).toBeUndefined()
+  })
+
   it("the Format pane offers what the part can take and changes it", async () => {
     const c = withData()
     c.charts.insert()
     c.charts.openFormatPane("legend")
     await show(<ChartFormatPane controller={c} onDone={() => {}} />)
     const headings = [...document.body.querySelectorAll("summary")].map((s) => s.textContent)
-    expect(headings).toEqual(["Font", "Legend Options"])
+    // A legend is a box too: it takes a fill (a gradient as well) and a border.
+    expect(headings).toEqual(["Fill", "Border", "Font", "Legend Options"])
     await click(
       [...document.body.querySelectorAll("label")].find((l) => l.textContent === "Top")?.querySelector("input") ??
         undefined,

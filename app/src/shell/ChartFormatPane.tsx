@@ -2,8 +2,10 @@ import {
   NUMBER_FORMATS,
   chartHasAxes,
   chartParts,
+  gradientVariations,
   partLabel,
   type ChartSpec,
+  type GradientFill,
   type LegendPosition,
   type PartFormat,
 } from "@cells/chart"
@@ -11,6 +13,18 @@ import { X } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import { ColorPanel } from "@/ribbon/colors"
 import { chartPartCan } from "@/sheet/charts"
+
+/** Format pane › Gradient fill › Direction: Excel's four, keeping the colours. */
+const GRADIENT_DIRECTIONS: [string, GradientFill["kind"], number][] = [
+  ["Linear Down", "linear", 90],
+  ["Linear Right", "linear", 0],
+  ["Linear Diagonal", "linear", 45],
+  ["From Center", "radial", 0],
+]
+
+const gradientName = (g: GradientFill) =>
+  GRADIENT_DIRECTIONS.find(([, kind, angle]) => kind === g.kind && (kind === "radial" || angle === g.angle))?.[0] ??
+  "Custom"
 import type { SheetController } from "@/sheet/controller"
 import { Popover } from "@/ui/popover"
 
@@ -67,17 +81,49 @@ export function ChartFormatPane({ controller, onDone }: { controller: SheetContr
           <Section title="Fill">
             <Choice
               name="fill"
-              value={own.fill === "none" ? "none" : own.fill ? "solid" : "auto"}
+              value={own.gradient ? "gradient" : own.fill === "none" ? "none" : own.fill ? "solid" : "auto"}
               options={[
                 ["auto", "Automatic"],
                 ["none", "No fill"],
                 ["solid", "Solid fill"],
+                ...(can.box ? ([["gradient", "Gradient fill"]] as [string, string][]) : []),
               ]}
               onChange={(v) =>
-                format({ fill: v === "none" ? "none" : v === "solid" ? (own.fill ?? "#4472c4") : undefined }, "Fill")
+                format(
+                  v === "gradient"
+                    ? {
+                        fill: undefined,
+                        gradient: gradientVariations(own.fill?.startsWith("#") ? own.fill : "#4472c4")[0].fill,
+                      }
+                    : {
+                        gradient: undefined,
+                        fill: v === "none" ? "none" : v === "solid" ? (own.fill ?? "#4472c4") : undefined,
+                      },
+                  "Fill",
+                )
               }
             />
-            {own.fill && own.fill !== "none" ? (
+            {own.gradient ? (
+              <Row label="Direction">
+                <select
+                  className="dialog-field"
+                  aria-label="Gradient direction"
+                  value={gradientName(own.gradient)}
+                  onChange={(e) => {
+                    const pick = GRADIENT_DIRECTIONS.find(([name]) => name === e.target.value)
+                    if (pick) format({ gradient: { ...own.gradient!, kind: pick[1], angle: pick[2] } }, "Fill")
+                  }}
+                >
+                  {gradientName(own.gradient) === "Custom" ? <option value="Custom">Custom</option> : null}
+                  {GRADIENT_DIRECTIONS.map(([name]) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            ) : null}
+            {own.fill && own.fill !== "none" && !own.gradient ? (
               <Row label="Color">
                 <ColorButton
                   label="Fill color"

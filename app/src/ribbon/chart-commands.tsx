@@ -1,4 +1,5 @@
 import { chartPartCan, themeAccents } from "@/sheet/charts"
+import { gradientPanel } from "./chart-format-commands"
 import { ColorPanel } from "./colors"
 import {
   palettesFor,
@@ -231,7 +232,7 @@ const CHART_WEIGHTS = [0.25, 0.5, 0.75, 1, 1.5, 2.25, 3, 4.5, 6]
  * A colour for the picked part's fill, outline or text. "No Fill" and "No Outline" draw none; Automatic gives the
  * text back to the style.
  */
-function partColorMenu(field: "fill" | "line" | "color", noneLabel: string, label: string): MenuEntry {
+function partColorMenu(field: "fill" | "line" | "color" | "textOutline", noneLabel: string, label: string): MenuEntry {
   return {
     panel: (env, close) => (
       <ColorPanel
@@ -240,8 +241,9 @@ function partColorMenu(field: "fill" | "line" | "color", noneLabel: string, labe
         current={env.c.charts.partFormat()[field]}
         onPick={(hex) => {
           close()
-          const color = hex ? hex.toLowerCase() : field === "color" ? undefined : "none"
-          env.c.charts.formatPart({ [field]: color }, label)
+          const color = hex ? hex.toLowerCase() : field === "color" || field === "textOutline" ? undefined : "none"
+          // A colour fill takes the place of a gradient.
+          env.c.charts.formatPart({ [field]: color, ...(field === "fill" ? { gradient: undefined } : {}) }, label)
         }}
       />
     ),
@@ -549,7 +551,7 @@ export function chartCommands(): Command[] {
       description: "Fill the picked part of the chart (the chart area, plot area, a series or a point) with a colour.",
       keytip: "SI",
       enabled: (env) => inChart(env) && chartPartCan(env.c.charts.part).fill,
-      menu: [partColorMenu("fill", "No Fill", "Shape Fill")],
+      menu: [partColorMenu("fill", "No Fill", "Shape Fill"), "-", gradientPanel],
     },
     {
       id: "ChartShapeOutline",
@@ -577,6 +579,14 @@ export function chartCommands(): Command[] {
       keytip: "TI",
       enabled: (env) => inChart(env) && chartPartCan(env.c.charts.part).text,
       menu: [partColorMenu("color", "Automatic", "Text Fill")],
+    },
+    {
+      id: "ChartTextOutline",
+      label: "Text Outline",
+      description: "Outline the letters of the picked part's text: the title, an axis, the legend or the data labels.",
+      keytip: "TO",
+      enabled: (env) => inChart(env) && chartPartCan(env.c.charts.part).text,
+      menu: [partColorMenu("textOutline", "No Outline", "Text Outline")],
     },
     {
       id: "ChartMove",

@@ -2,6 +2,7 @@ import { parseChartSheet, type ChartSheet } from "./sheet"
 import { drawMap, loadMapCountries, mixColor, type MapArea, type MapLabels, type MapProjection } from "./map"
 import { boxGroups, chartTree, expandSpec, squarify, type TreeNode } from "./expand"
 import { THEME_ACCENTS, shade } from "./theme"
+import { effectsFilterSvg, gradientSvg, hasEffects, type GradientFill, type ShapeEffects } from "./effects"
 
 /** A deep copy (structuredClone, which every runtime has; the package's ES-only lib doesn't declare it). */
 const clone = <T>(value: T): T => (globalThis as unknown as { structuredClone<U>(value: U): U }).structuredClone(value)
@@ -38,9 +39,15 @@ export type TrendlineKind = "none" | "linear" | "exponential" | "logarithmic" | 
 /** A part's own formatting, over what the chart style gives it. */
 export type PartFormat = {
   fill?: string
+  /** Shape Fill › Gradient (the chart area, plot area, title and legend): drawn instead of `fill`. */
+  gradient?: GradientFill
   line?: string
   lineWidth?: number
+  /** Shape Effects on the chart area, plot area, title and legend. */
+  effects?: ShapeEffects
   color?: string
+  /** WordArt's Text Outline: a line round the text's letters. */
+  textOutline?: string
   fontSize?: number
   bold?: boolean
 }
@@ -1217,7 +1224,44 @@ function partLine(painter: Painter, part: string, fallback: string, width = 1) {
 function textAttrs(painter: Painter, part: string, size = TEXT_SIZE, bold = false) {
   const format = painter.spec.format[part]
   const weight = (format?.bold ?? bold) ? ` font-weight="700"` : ""
-  return `font-family="${CHART_FONT}" font-size="${format?.fontSize ? n((format.fontSize * 4) / 3) : size}" fill="${format?.color || painter.look.text}"${weight}`
+  const outline = format?.textOutline ? ` stroke="${format.textOutline}" stroke-width="0.75"` : ""
+  return `font-family="${CHART_FONT}" font-size="${format?.fontSize ? n((format.fontSize * 4) / 3) : size}" fill="${format?.color || painter.look.text}"${weight}${outline}`
+}
+
+/** A def (a gradient or filter) added once, under an id taken from what it draws (so charts on a page can't clash). */
+function addDef(painter: Painter, prefix: string, make: (id: string) => string): string {
+  const probe = make("@")
+  let h = 0
+  for (let i = 0; i < probe.length; i++) h = (Math.imul(h, 31) + probe.charCodeAt(i)) | 0
+  const id = `${prefix}${(h >>> 0).toString(36)}`
+  const def = make(id)
+  if (!painter.defs.includes(def)) painter.defs.push(def)
+  return id
+}
+
+/** Whether a box (the chart area, plot area, title or legend) has a look of its own to draw. */
+function boxFormatted(painter: Painter, part: string): boolean {
+  const own = painter.spec.format[part]
+  return !!own && (!!own.fill || !!own.gradient || (!!own.line && own.line !== "none") || hasEffects(own.effects))
+}
+
+/** A part's Shape Effects as a filter attribute (or ""). */
+function effectsAttr(painter: Painter, part: string): string {
+  const effects = painter.spec.format[part]?.effects
+  return hasEffects(effects) ? ` filter="url(#${addDef(painter, "cf", (id) => effectsFilterSvg(id, effects))})"` : ""
+}
+
+/**
+ * A box's fill and outline (its own, a gradient over a colour, or the fallbacks), and its effects unless `effects` is
+ * false: the title and legend put theirs on the whole part, so a box with no fill still shows them round its text.
+ */
+function boxPaint(painter: Painter, part: string, fill: string, line: string, width = 0.75, effects = true): string {
+  const own = painter.spec.format[part]
+  const paint = own?.gradient
+    ? `url(#${addDef(painter, "cg", (id) => gradientSvg(id, own.gradient!))})`
+    : own?.fill || fill
+  const outline = partLine(painter, part, line, width)
+  return `fill="${paint}" stroke="${outline.stroke}" stroke-width="${outline.width}"${effects ? effectsAttr(painter, part) : ""}`
 }
 
 function seriesColor(painter: Painter, index: number) {
@@ -1330,9 +1374,8 @@ export function renderChart(source: ChartSpec, width: number, height: number) {
   const spec = source.type === "boxWhisker" || isHierarchy(source.type) ? source : expandSpec(source)
   const look = CHART_STYLES[spec.style - 1] ?? LIGHT
   const painter: Painter = { spec, look, out: [], defs: [] }
-  const area = partLine(painter, "chartArea", look.border, 0.75)
   painter.out.push(
-    `<rect data-chart-part="chartArea" x="0.5" y="0.5" width="${n(width - 1)}" height="${n(height - 1)}" fill="${partFill(painter, "chartArea", look.background)}" stroke="${area.stroke}" stroke-width="${area.width}"/>`,
+    `<rect data-chart-part="chartArea" x="0.5" y="0.5" width="${n(width - 1)}" height="${n(height - 1)}" ${boxPaint(painter, "chartArea", look.background, look.border)}/>`,
   )
   const box: Box = { x: 10, y: 8, w: width - 20, h: height - 16 }
   const buttons = pivotButtonsSvg(spec, width, height)
@@ -1340,9 +1383,15 @@ export function renderChart(source: ChartSpec, width: number, height: number) {
   box.h -= buttons.top + buttons.bottom
   if (spec.title.show) {
     const size = spec.format.title?.fontSize ? (spec.format.title.fontSize * 4) / 3 : TITLE_SIZE
-    painter.out.push(
-      `<text data-chart-part="title" x="${n(width / 2)}" y="${n(box.y + size)}" text-anchor="middle" ${textAttrs(painter, "title", TITLE_SIZE, look.titleBold)}>${escapeXml(spec.title.text)}</text>`,
-    )
+    let back = ""
+    if (boxFormatted(painter, "title")) {
+      // Excel's title box: round the text with a little room, filled and outlined as the title is formatted.
+      const w = Math.min(box.w, spec.title.text.length * CHAR * (size / TEXT_SIZE) * 0.95 + 14)
+      back = `<rect data-chart-part="title" x="${n(width / 2 - w / 2)}" y="${n(box.y - 2)}" width="${n(w)}" height="${n(size + 8)}" ${boxPaint(painter, "title", "none", "none", 0.75, false)}/>`
+    }
+    const text = `<text data-chart-part="title" x="${n(width / 2)}" y="${n(box.y + size)}" text-anchor="middle" ${textAttrs(painter, "title", TITLE_SIZE, look.titleBold)}>${escapeXml(spec.title.text)}</text>`
+    const effects = effectsAttr(painter, "title")
+    painter.out.push(effects ? `<g${effects}>${back}${text}</g>` : back + text)
     box.y += size + 10
     box.h -= size + 10
   }
@@ -1429,11 +1478,13 @@ function legend(painter: Painter, entries: LegendEntry[], box: Box, at: string) 
         : `<rect x="${n(x + 3)}" y="${n(y - 3.5)}" width="7" height="7" fill="${entry.color}"/>`
   const text = textAttrs(painter, "legend")
   const parts: string[] = []
+  let frame: Box
   if (at === "right" || at === "left") {
     const widest = Math.min(box.w * 0.35, Math.max(...entries.map((entry) => entry.name.length)) * CHAR + 22)
     const rowHeight = 18
     const top = box.y + box.h / 2 - (entries.length * rowHeight) / 2 + rowHeight / 2
     const x = at === "right" ? box.x + box.w - widest : box.x
+    frame = { x: x - 4, y: top - rowHeight / 2, w: widest + 4, h: entries.length * rowHeight }
     entries.forEach((entry, index) => {
       const y = top + index * rowHeight
       parts.push(key(entry, x, y), `<text x="${n(x + 18)}" y="${n(y + 4)}" ${text}>${escapeXml(entry.name)}</text>`)
@@ -1457,6 +1508,8 @@ function legend(painter: Painter, entries: LegendEntry[], box: Box, at: string) 
     const rowHeight = 18
     const total = rows.length * rowHeight
     const top = at === "top" ? box.y + rowHeight / 2 : box.y + box.h - total + rowHeight / 2
+    const widest = Math.max(...rows.map((row) => row.reduce((sum, index) => sum + widths[index]!, 0)))
+    frame = { x: box.x + box.w / 2 - widest / 2 - 4, y: top - rowHeight / 2, w: widest + 4, h: total }
     rows.forEach((row, rowIndex) => {
       const rowWidth = row.reduce((sum, index) => sum + widths[index]!, 0)
       let x = box.x + box.w / 2 - rowWidth / 2
@@ -1472,7 +1525,10 @@ function legend(painter: Painter, entries: LegendEntry[], box: Box, at: string) 
     }
     box.h -= total + 6
   }
-  painter.out.push(`<g data-chart-part="legend">${parts.join("")}</g>`)
+  const back = boxFormatted(painter, "legend")
+    ? `<rect x="${n(frame.x)}" y="${n(frame.y)}" width="${n(frame.w)}" height="${n(frame.h)}" ${boxPaint(painter, "legend", "none", "none", 0.75, false)}/>`
+    : ""
+  painter.out.push(`<g data-chart-part="legend"${effectsAttr(painter, "legend")}>${back}${parts.join("")}</g>`)
 }
 
 /** The values a series shows, one per visible category. */
@@ -1671,7 +1727,7 @@ function cartesian(painter: Painter, box: Box, series: Serie[], entries: { name:
     )
   } else {
     painter.out.push(
-      `<rect data-chart-part="plotArea" x="${n(plot.x)}" y="${n(plot.y)}" width="${n(plot.w)}" height="${n(plot.h)}" fill="${partFill(painter, "plotArea", look.plot)}" stroke="${plotLine.stroke}" stroke-width="${plotLine.width}" pointer-events="all"/>`,
+      `<rect data-chart-part="plotArea" x="${n(plot.x)}" y="${n(plot.y)}" width="${n(plot.w)}" height="${n(plot.h)}" ${boxPaint(painter, "plotArea", look.plot, "none")} pointer-events="all"/>`,
     )
   }
 

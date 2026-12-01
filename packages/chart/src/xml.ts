@@ -1,4 +1,5 @@
 import { expandSpec } from "./expand"
+import { effectsXml, gradFillXml, hasEffects, type GradientFill, type ShapeEffects } from "./effects"
 import { escapeXml, escapeXmlText, storedZip } from "@cells/ooxml"
 import {
   CHART_STYLES,
@@ -123,25 +124,42 @@ function visible<T>(spec: ChartSpec, items: T[]) {
 }
 
 /** The text properties Word writes for a chart's labels. */
-function textProps(color: string, size: number, bold = false) {
+function textProps(color: string, size: number, bold = false, outline?: string) {
   return (
     `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${Math.round(size * 100)}" b="${bold ? 1 : 0}">` +
-    `${solid(color)}<a:latin typeface="+mn-lt"/></a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`
+    `${textLine(outline)}${solid(color)}<a:latin typeface="+mn-lt"/></a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`
   )
 }
+
+/** WordArt's Text Outline in a run's properties (before its fill, as the schema has it). */
+const textLine = (outline: string | undefined) => (outline ? `<a:ln w="9525">${solid(outline)}</a:ln>` : "")
 
 /** A text part's look: its own colour, size and bold (Format › Text Fill, Font), or the style's. */
 function partText(spec: ChartSpec, part: string, color: string, size = 9, bold = false) {
   const own = spec.format[part]
-  return textProps(own?.color || color, own?.fontSize ?? size, own?.bold ?? bold)
+  return textProps(own?.color || color, own?.fontSize ?? size, own?.bold ?? bold, own?.textOutline)
 }
 
-function richTitle(text: string, color: string, size: number, bold: boolean) {
+function richTitle(text: string, color: string, size: number, bold: boolean, outline?: string, shape = "") {
+  const run = `sz="${Math.round(size * 100)}" b="${bold ? 1 : 0}">${textLine(outline)}${solid(color)}`
   return (
-    `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${Math.round(size * 100)}" b="${bold ? 1 : 0}">${solid(color)}</a:defRPr></a:pPr>` +
-    `<a:r><a:rPr lang="en-US" sz="${Math.round(size * 100)}" b="${bold ? 1 : 0}">${solid(color)}</a:rPr><a:t>${escapeXmlText(text)}</a:t></a:r></a:p></c:rich></c:tx>` +
-    `<c:overlay val="0"/></c:title>`
+    `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr ${run}</a:defRPr></a:pPr>` +
+    `<a:r><a:rPr lang="en-US" ${run}</a:rPr><a:t>${escapeXmlText(text)}</a:t></a:r></a:p></c:rich></c:tx>` +
+    `<c:overlay val="0"/>${shape}</c:title>`
   )
+}
+
+/** A box's fill: its gradient, its colour, or the fallback (no fill when none). */
+function boxFill(format: PartFormat | undefined, fallback?: string) {
+  return format?.gradient ? gradFillXml(format.gradient) : solid(format?.fill || fallback)
+}
+
+/** The title's or legend's own `c:spPr` (fill, outline, effects), or "" while it has none. */
+function boxShape(format: PartFormat | undefined) {
+  const line = format?.line && format.line !== "none" ? format.line : undefined
+  if (!format || (!format.fill && !format.gradient && !line && !hasEffects(format.effects))) return ""
+  const ln = line ? `<a:ln w="${emu(format.lineWidth ?? 0.75)}">${solid(line)}</a:ln>` : "<a:ln><a:noFill/></a:ln>"
+  return `<c:spPr>${boxFill(format)}${ln}${effectsXml(format.effects)}</c:spPr>`
 }
 
 function stringCache(ref: string, values: string[]) {
@@ -444,6 +462,7 @@ function axisXml(spec: ChartSpec, kind: "cat" | "val", ids: [number, number], op
           spec.format[`axisTitle:${isCategory ? "category" : "value"}`]?.color || look.text,
           spec.format[`axisTitle:${isCategory ? "category" : "value"}`]?.fontSize ?? 10,
           spec.format[`axisTitle:${isCategory ? "category" : "value"}`]?.bold ?? true,
+          spec.format[`axisTitle:${isCategory ? "category" : "value"}`]?.textOutline,
         )
       : ""
   const textPart = `axis:${isCategory ? "category" : "value"}`
@@ -689,7 +708,7 @@ function chartSpaceXmlNow(source: ChartSpec, workbookRelId?: string) {
     plotLine && plotLine !== "none"
       ? `<a:ln w="${emu(spec.format.plotArea?.lineWidth ?? 0.75)}">${solid(plotLine)}</a:ln>`
       : "<a:ln><a:noFill/></a:ln>"
-  const plot = `<c:plotArea><c:layout/>${groups.join("")}${axes}${table}<c:spPr>${plotFill ? solid(plotFill) : "<a:noFill/>"}${plotBorder}</c:spPr></c:plotArea>`
+  const plot = `<c:plotArea><c:layout/>${groups.join("")}${axes}${table}<c:spPr>${boxFill(spec.format.plotArea, plotFill)}${plotBorder}${effectsXml(spec.format.plotArea?.effects)}</c:spPr></c:plotArea>`
   const legendPositions: Record<Exclude<LegendPosition, "none">, string> = {
     right: "r",
     left: "l",
@@ -698,7 +717,7 @@ function chartSpaceXmlNow(source: ChartSpec, workbookRelId?: string) {
   }
   const legend =
     spec.legend !== "none"
-      ? `<c:legend><c:legendPos val="${legendPositions[spec.legend]}"/><c:overlay val="0"/>${partText(spec, "legend", look.text)}</c:legend>`
+      ? `<c:legend><c:legendPos val="${legendPositions[spec.legend]}"/><c:overlay val="0"/>${boxShape(spec.format.legend)}${partText(spec, "legend", look.text)}</c:legend>`
       : ""
   const titleFormat = spec.format.title
   const title = spec.title.show
@@ -707,6 +726,8 @@ function chartSpaceXmlNow(source: ChartSpec, workbookRelId?: string) {
         titleFormat?.color || look.text,
         titleFormat?.fontSize ?? 14,
         titleFormat?.bold ?? look.titleBold,
+        titleFormat?.textOutline,
+        boxShape(titleFormat),
       )
     : ""
   // A surface is a 3-D chart in Word: a contour is the same seen from straight above.
@@ -741,7 +762,7 @@ function chartSpaceXmlNow(source: ChartSpec, workbookRelId?: string) {
       ? `<c:pivotSource><c:name>${escapeXmlText(sheetRefs.pivot.name)}</c:name><c:fmtId val="0"/></c:pivotSource>`
       : "") +
     `<c:chart>${title}<c:autoTitleDeleted val="${spec.title.show ? 0 : 1}"/>${view3d}${plot}${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>` +
-    `<c:spPr>${solid(area?.fill || look.background)}<a:ln w="${emu(area?.lineWidth ?? 0.75)}">${solid(areaLine)}</a:ln></c:spPr>` +
+    `<c:spPr>${boxFill(area, look.background)}<a:ln w="${emu(area?.lineWidth ?? 0.75)}">${solid(areaLine)}</a:ln>${effectsXml(area?.effects)}</c:spPr>` +
     `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>` +
     (workbookRelId ? `<c:externalData r:id="${workbookRelId}"><c:autoUpdate val="0"/></c:externalData>` : "") +
     pivotOptionsXml() +
@@ -1390,6 +1411,20 @@ function readPartFormats(
     })
   }
   const spPrLine = (element: Element | undefined) => child(child(element, "spPr"), "ln")
+  /** A box's gradient and effects, and for the title and legend (no fill unless set) its fill and outline too. */
+  const box = (part: string, element: Element | undefined, ownBox = false) => {
+    const shape = child(element, "spPr")
+    if (!shape) return
+    put(part, { gradient: readGradient(shape), effects: readEffects(shape) })
+    if (!ownBox) return
+    put(part, { fill: srgb(shape) ?? schemeColor(shape) ?? undefined })
+    line(part, child(shape, "ln"), "none", 0.75)
+  }
+  /** WordArt's Text Outline: the line in a text part's run properties. */
+  const outline = (part: string, body: Element | undefined) => {
+    const ln = child(child(child(child(body, "p"), "pPr"), "defRPr"), "ln")
+    if (ln && !child(ln, "noFill")) put(part, { textOutline: srgb(ln) ?? schemeColor(ln) ?? undefined })
+  }
   const title = child(at.chart, "title")
   text("title", child(child(title, "tx"), "rich"), 14, look.titleBold)
   for (const [axis, element] of [
@@ -1405,6 +1440,20 @@ function readPartFormats(
   text("dataTable", child(child(at.plot, "dTable"), "txPr"), 9, false)
   line("chartArea", spPrLine(at.root), look.border, 0.75)
   line("plotArea", spPrLine(at.plot), "none", 0.75)
+  box("chartArea", at.root)
+  box("plotArea", at.plot)
+  box("title", title, true)
+  box("legend", child(at.chart, "legend"), true)
+  outline("title", child(child(title, "tx"), "rich"))
+  outline("legend", child(child(at.chart, "legend"), "txPr"))
+  outline("dataLabels", child(labels, "txPr"))
+  for (const [axis, element] of [
+    ["category", at.categoryAxis],
+    ["value", at.valueAxis],
+  ] as const) {
+    outline(`axisTitle:${axis}`, child(child(child(element, "title"), "tx"), "rich"))
+    outline(`axis:${axis}`, child(element, "txPr"))
+  }
   line("gridlines", spPrLine(child(at.valueAxis, "majorGridlines")), look.grid, 0.75)
   line("axis:category", spPrLine(at.categoryAxis), look.axis, 0.75)
   // Series outlines (a line chart's line): only when the series are read in the order they're written.
@@ -1422,4 +1471,43 @@ function readPartFormats(
 export function chartRelId(drawingXml: string) {
   const match = /<(?:\w+:)?chart\b[^>]*\br:id="([^"]+)"/.exec(drawingXml)
   return match?.[1]
+}
+
+/** A shape's `a:gradFill`, when its colours are plain ones Cells can draw (theme colours are left to the file). */
+export function readGradient(shape: Element | undefined): GradientFill | undefined {
+  const grad = child(shape, "gradFill")
+  if (!grad) return undefined
+  const stops = children(child(grad, "gsLst"), "gs")
+    .map((gs) => {
+      const clr = child(gs, "srgbClr")
+      const val = clr?.attrs.val
+      return val && /^[0-9a-f]{6}$/i.test(val)
+        ? { at: Number(gs.attrs.pos ?? 0) / 100000, color: modded(val, clr.children) }
+        : null
+    })
+    .filter((s): s is { at: number; color: string } => s !== null)
+  if (stops.length < 2) return undefined
+  const lin = child(grad, "lin")
+  return child(grad, "path")
+    ? { kind: "radial", angle: 0, stops }
+    : { kind: "linear", angle: lin ? Number(lin.attrs.ang ?? 0) / 60000 : 90, stops }
+}
+
+/** A shape's `a:effectLst`: glow, an outer shadow, soft edges. */
+export function readEffects(shape: Element | undefined): ShapeEffects | undefined {
+  const list = child(shape, "effectLst")
+  if (!list) return undefined
+  const effects: ShapeEffects = {}
+  const glow = child(list, "glow")
+  const glowColor = child(glow, "srgbClr")
+  if (glow && glowColor && /^[0-9a-f]{6}$/i.test(glowColor.attrs.val ?? "")) {
+    effects.glow = {
+      color: modded(glowColor.attrs.val!, glowColor.children),
+      size: Number(glow.attrs.rad ?? 0) / 12700,
+    }
+  }
+  if (child(list, "outerShdw")) effects.shadow = true
+  const soft = child(list, "softEdge")
+  if (soft) effects.softEdge = Number(soft.attrs.rad ?? 0) / 12700
+  return hasEffects(effects) ? effects : undefined
 }

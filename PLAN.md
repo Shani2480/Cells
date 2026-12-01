@@ -1054,9 +1054,17 @@ order, one commit per part.
   width, height, offset X and Y from the frame's middle; Crop position: width, height, left, top), in inches or
   centimetres as the ribbon's Height and Width; OK is one undo step, and a size of 0 or less is refused with a note.
   Saved as every crop is (the picture's srcRect, Phase 8).
-- ⬜ 4. Chart parts as Excel formats them: gradient and picture fills, Shape Styles, Shape Effects (shadow, glow,
-  soft edges) and WordArt (text fill and outline) on the chart area, plot area, titles and legend, and fills for the
-  title and legend boxes, all drawn and kept in .xlsx.
+- ✅ 4. Chart parts as Excel formats them. Done 2026-12-01: the chart's Format tab has Shape Styles (Colored
+  Outline, Colored Fill, Subtle and Intense Effect in Dark 1 and each accent), Shape Fill › Gradient (light and dark,
+  four directions; the Format pane's Gradient fill with its direction), Shape Effects (Shadow, Glow in four sizes and
+  six colours, Soft Edges) and WordArt's Text Outline, on the chart area, plot area, title and legend (Text Outline on
+  every text part); the title and legend get Excel's box when they have a fill, outline or effect. Drawn by
+  @cells/chart (`effects.ts`; defs named by what they draw, so charts on a page can't clash) and kept in .xlsx as
+  Excel keeps them (`a:gradFill`, `a:effectLst`, the title's and legend's `c:spPr`, `a:ln` in the text properties).
+  Checked: Open XML SDK 0 errors; Excel 365 opens Cells' save without repair, and its own save keeps every setting,
+  which Cells reads back. Hint and Help topic "Gradients, shadows and glows in charts"; Inkspire I19. Limits:
+  picture and texture fills (they need image parts of the chart's own), gradients on series and points, gradients
+  on a 3-D chart's walls, and Excel's other effects (bevel, 3-D rotation, reflection) aren't offered.
 - ⬜ 5. Spelling of the text in charts (titles, axis titles, text boxes) and AutoCorrect while typing in a shape.
 - ⬜ 6. Version 0.13.0 with its release notes and hints.
 

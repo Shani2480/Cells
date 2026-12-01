@@ -133,6 +133,13 @@ export const FEATURE_HINTS: FeatureHint[] = [
     target: "Graphics Styles",
   },
   {
+    id: "chart-looks",
+    title: "New: Gradients, shadows and glows in charts",
+    text: "Pick the chart area, plot area, title or legend here, then use Shape Styles, Shape Fill › Gradient or Shape Effects beside it. Excel shows them the same.",
+    // Chart Elements is only on the chart's Format tab (Shape Styles is on Shape Format too).
+    target: "Chart Elements",
+  },
+  {
     id: "picture-corrections",
     title: "New: Corrections, Color and Transparency for pictures",
     text: "Select a picture and use Corrections to sharpen it or change its brightness and contrast, Color to change its saturation and tone or recolour it (grayscale, sepia, a theme colour), and Transparency to let what's behind it show. Set Transparent Color, under Color, clears one colour you click. Excel opens them all as they are.",

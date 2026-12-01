@@ -526,9 +526,16 @@ export const CHART_FORMAT: Tab = {
     {
       id: "GroupChartShapeStyles",
       label: "Shape Styles",
-      columns: [smalls(S("ChartShapeFill"), S("ChartShapeOutline"))],
+      columns: [
+        L("ChartShapeStylesGallery"),
+        smalls(S("ChartShapeFill"), S("ChartShapeOutline"), S("ChartShapeEffects")),
+      ],
     },
-    { id: "GroupChartWordArtStyles", label: "WordArt Styles", columns: [L("ChartTextFill")] },
+    {
+      id: "GroupChartWordArtStyles",
+      label: "WordArt Styles",
+      columns: [smalls(S("ChartTextFill"), S("ChartTextOutline"))],
+    },
     { id: "GroupChartFormatAccessibility", label: "Accessibility", columns: [L("ObjectAlternativeText")] },
     ARRANGE,
     SIZE,

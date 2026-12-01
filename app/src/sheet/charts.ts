@@ -81,19 +81,18 @@ export function themeAccents(theme: Theme): string[] {
 }
 
 /**
- * What a chart part's Format can change, as Cells draws and saves it: a fill (chart and plot areas, series, points),
- * an outline (the areas, gridlines, category axis, series) and text (titles, axes, legend, labels, data table).
+ * What a chart part's Format can change, as Cells draws and saves it: a fill (chart and plot areas, title, legend,
+ * series, points), an outline (the areas, title, legend, gridlines, category axis, series), text (titles, axes,
+ * legend, labels, data table), and for the boxes (the chart and plot areas, title, legend) gradients, Shape Styles
+ * and Shape Effects.
  */
-export function chartPartCan(part: string): { fill: boolean; line: boolean; text: boolean } {
+export function chartPartCan(part: string): { fill: boolean; line: boolean; text: boolean; box: boolean } {
   const kind = part.split(":")[0]
+  const box = part === "chartArea" || part === "plotArea" || part === "title" || part === "legend"
   return {
-    fill: part === "chartArea" || part === "plotArea" || kind === "series" || kind === "point",
-    line:
-      part === "chartArea" ||
-      part === "plotArea" ||
-      part === "gridlines" ||
-      part === "axis:category" ||
-      kind === "series",
+    box,
+    fill: box || kind === "series" || kind === "point",
+    line: box || part === "gridlines" || part === "axis:category" || kind === "series",
     text: isTextPart(part),
   }
 }
