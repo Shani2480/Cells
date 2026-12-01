@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — .xls data tables and sheet backgrounds (Phase 13, part 1)
+
+**Built:** the .xls reader reads the TABLE record (a data table's inputs: one down a column or across a row, or two)
+and gives each of its cells the TABLE formula, as the .xlsx reader does, so the table calculates in Cells; and the
+BITMAP record (a sheet's background, a 24-bit bitmap) as a PNG (`xls/bitmap.ts`, stored deflate blocks: the core
+packages have no compressor).
+
+**Checked:** on `leftovers.xls`, saved by Excel 365 as .xls: the formulas and Excel's values, a changed formula
+changes the table, the background's pixels. Cells' .xlsx of it opens in Excel 365 without repair, Excel shows the
+three as data tables and recalculates them, and the background is in the file.
+
 ## 2026-12-01 — Version 0.12.0 (Phase 12, part 3)
 
 **Built:** 0.12.0 in `package.json`, `tauri.conf.json` and `Cargo.toml` (Android's versionCode follows, 12000) and

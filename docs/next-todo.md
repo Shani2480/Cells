@@ -265,6 +265,15 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - [x] 2 Settings, setup and hint on every desktop; Windows check in the Office VM; Inkspire to-do
 - [x] 3 0.12.0 release notes and hint
 
+## Phase 13 — Old .xls leftovers, then pictures, shapes and charts (0.13.0)
+
+- [x] 1 .xls: data tables (TABLE) and sheet backgrounds (BITMAP)
+- [ ] 2 Icons: Graphics Fill, Graphics Outline, Graphics Styles
+- [ ] 3 Format Picture › Crop fields
+- [ ] 4 Chart parts: gradients, Shape Styles, Shape Effects, WordArt, title and legend fills
+- [ ] 5 Spelling in charts, AutoCorrect in shapes
+- [ ] 6 0.13.0 release notes and hints
+
 ## Later (from Phase 7)
 
 - ~~Spelling and Thesaurus: more languages as optional downloads (first-run setup / Settings), with the language
@@ -299,7 +308,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
 - Windows: ~~only the active window's view is saved~~ (done in Phase 9: every window's view is saved and opened
   again; a hidden window opens shown); the sheet tabs and status bar follow the active window instead of each panel having its own; Cascade's panels
   can't be dragged or resized; Hide is greyed out for the last visible window (Cells shows one workbook at a time).
-- Sheet Background: .xls files open without theirs (the BIFF BITMAP record isn't read).
+- ~~Sheet Background: .xls files open without theirs (the BIFF BITMAP record isn't read).~~ (done in Phase 13)
 
 - Check Accessibility: contrast ignores conditional formats, table styles and number-format colours; Excel's
   "Keep accessibility checker running" setting and its Tips aren't there; Alt Text moves to the chart's Format tab
@@ -324,7 +333,7 @@ Chosen 2026-11-28; details and order in PLAN.md (Phase 10).
   bring its link.~~ Done in Phase 9.
 
 - ~~The Name Box doesn't take a list of ranges (B1,B3) yet.~~ Done in Phase 8.
-- Data tables in .xls files open as their values (the BIFF TABLE record isn't read).
+- ~~Data tables in .xls files open as their values (the BIFF TABLE record isn't read).~~ (done in Phase 13)
 - ~~An Advanced Filter in place isn't saved as one.~~ Done in Phase 9. "Unique records only" isn't in the file
   (Excel doesn't keep it either), so a Reapply after reopening shows duplicates again.
 - Consolidate works with ranges in this workbook only (Excel's Browse... for other workbooks isn't there); settings

@@ -1032,6 +1032,25 @@ Qwen2.5 models, the same shared folder) on the other two desktops. In this order
 - ✅ 3. Version 0.12.0 with its release notes and the hint's new wording. Done 2026-12-01: the "AI built into
   Cells" hint keeps its words (they never said Linux) and now shows on Windows and macOS, where it is news.
 
+### Phase 13 — Old .xls leftovers, then pictures, shapes and charts (0.13.0) 🔄
+
+Chosen 2026-12-01 ("number 4. and then number 1": the .xls leftovers, then pictures and shapes). Crop, Corrections,
+Color and Artistic Effects were already built in Phase 8, so part of number 1 is what those left out. In this
+order, one commit per part.
+
+- ✅ 1. .xls files: What-If data tables (the TABLE record: one input down a column or across a row, or two) open as
+  data tables that calculate, not as values, and a sheet's background picture (BITMAP, Excel's 24-bit bitmap) opens
+  as a PNG. Done 2026-12-01, checked on a file Excel 365 saved as .xls: Excel's values, Cells' own calculation, the
+  picture's pixels; Cells' .xlsx of it opens in Excel with working data tables and the background.
+- ⬜ 2. Icons and SVG pictures: Excel's Graphics Format tab (Graphics Fill, Graphics Outline, the Graphics Styles
+  gallery) recolours an icon, saved as Excel saves it.
+- ⬜ 3. Format Picture › Crop: the picture's and the crop's size and position in the pane, as numbers.
+- ⬜ 4. Chart parts as Excel formats them: gradient and picture fills, Shape Styles, Shape Effects (shadow, glow,
+  soft edges) and WordArt (text fill and outline) on the chart area, plot area, titles and legend, and fills for the
+  title and legend boxes, all drawn and kept in .xlsx.
+- ⬜ 5. Spelling of the text in charts (titles, axis titles, text boxes) and AutoCorrect while typing in a shape.
+- ⬜ 6. Version 0.13.0 with its release notes and hints.
+
 ## 4. Verifying against Excel (all phases)
 
 - **Mechanism:** local, git-ignored tooling like Inkspire's Word renderer: copy files into the Office VM through the

@@ -47,6 +47,8 @@ export const R = {
   SHRFMLA: 0x04bc,
   FORMAT: 0x041e,
   BOF: 0x0809,
+  TABLE: 0x0236,
+  BITMAP: 0x00e9,
 } as const
 
 export type BiffRecord = {

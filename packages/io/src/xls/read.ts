@@ -1,5 +1,6 @@
 import { readVbaProject } from "../vba"
 import {
+  columnName,
   errorValue,
   Workbook,
   ERROR_CODES,
@@ -20,6 +21,7 @@ import { formulaFromFile } from "../xlsx/formula"
 import { readPrintArea, readPrintTitles } from "../xlsx/page-setup"
 import { DEFAULT_VIEW, needsApostrophe, type SheetView } from "../xlsx/sheet-read"
 import { colWidthToPx, pointsToPx } from "../xlsx/units"
+import { bitmapRecordToPng } from "./bitmap"
 import { readHlink, readHlinkTooltip } from "./hlink"
 import { Cursor, R, readRecords, type BiffRecord } from "./biff"
 import { CfbError, CompoundFile } from "./cfb"
@@ -29,8 +31,8 @@ import { decodeFormula, errorText, FormulaSkip, type FormulaContext, type Xti } 
  * Opens an Excel 97-2003 workbook (.xls, BIFF8 in a compound file): its sheets, values, formulas, number formats,
  * fonts, fills, borders, alignment, column widths, row heights, hidden rows and columns, merged cells, frozen panes,
  * defined names and print areas. It opens as a new workbook, as Excel's "convert" does: Cells saves .xlsx, never .xls.
- * Notes too. Left out for now, each with a warning: pictures and charts, conditional formats, data validation, AutoFilter
- * and sheet protection.
+ * Notes, What-If data tables and sheet backgrounds too. Left out for now, each with a warning: pictures and charts,
+ * conditional formats, data validation, AutoFilter and sheet protection.
  */
 
 export class XlsError extends Error {
@@ -374,10 +376,14 @@ function readSheet(
   styleId: (xf: number) => number,
   g: Globals,
   warnings: string[],
+  /** The sheet's background picture's BITMAP record. */
+  onBackground: (data: Uint8Array) => void,
 ): SheetView {
   const view: SheetView = { ...DEFAULT_VIEW }
   const shared = new Map<string, { rec: BiffRecord; r0: number; r1: number; c0: number; c1: number }>()
   const arrays = new Set<string>()
+  // What-If data tables: each TABLE record, by its first cell, as the TABLE formula of every cell in it.
+  const tables = new Map<string, string>()
   let skipped = 0
   const left = new Set<string>()
   let defaultHeight = 255
@@ -398,6 +404,13 @@ function readSheet(
       const c1 = c.u8()
       if (rec.type === R.SHRFMLA) shared.set(`${r0},${c0}`, { rec, r0, r1, c0, c1 })
       else arrays.add(`${r0},${c0}`)
+    } else if (rec.type === R.TABLE) {
+      const c = new Cursor(rec.data)
+      const r0 = c.u16()
+      c.skip(2)
+      const c0 = c.u8()
+      c.skip(1)
+      tables.set(`${r0},${c0}`, tableFormula(c))
     }
   }
   if (arrays.size) warnings.push(`${sheet.name} has array formulas; Cells keeps their values.`)
@@ -521,6 +534,11 @@ function readSheet(
             const s = new Cursor(sh.rec.data, 8, sh.rec.breaks)
             input = formulaText(row, col, s, s.u16())
           } else if (!arrays.has(key)) skipped++
+        } else if (cce >= 5 && c.data[c.pos] === 0x02) {
+          // PtgTbl: a cell of the data table whose first cell this names.
+          const p = new Cursor(c.data, c.pos + 1)
+          input = tables.get(`${p.u16()},${p.u16()}`)
+          if (!input) skipped++
         } else input = formulaText(row, col, c, cce)
         put(row, col, xf, value ?? 0, input ? input : undefined)
         break
@@ -663,11 +681,30 @@ function readSheet(
       case R.PROTECT:
         if (c.u16()) left.add("sheet protection")
         break
+      case R.BITMAP:
+        onBackground(rec.data)
+        break
     }
   }
   if (skipped) warnings.push(`${sheet.name}: ${skipped} formulas Cells couldn't read keep their values.`)
   if (left.size) warnings.push(`${sheet.name}: Cells doesn't read ${[...left].join(", ")} from .xls files yet.`)
   return view
+}
+
+/**
+ * A data table's TABLE record after its range ([MS-XLS] 2.4.319): flags, then the row input's and the column
+ * input's cells. With one input, the first cell is it, a row input when fRw is set. As Excel shows it:
+ * =TABLE(row input, column input).
+ */
+function tableFormula(c: Cursor): string {
+  const flags = c.u16()
+  const first = c.u16()
+  const firstCol = c.u16()
+  const second = c.u16()
+  const secondCol = c.u16()
+  const ref = (row: number, col: number) => `${columnName(col & 0x3fff)}${row + 1}`
+  if (flags & 0x08) return `=TABLE(${ref(first, firstCol)},${ref(second, secondCol)})`
+  return flags & 0x04 ? `=TABLE(${ref(first, firstCol)},)` : `=TABLE(,${ref(first, firstCol)})`
 }
 
 /** Opens an .xls file. */
@@ -744,7 +781,13 @@ export async function openXls(
       if (records[to].type === R.BOF) depth++
       else if (records[to].type === R.EOF) depth--
     }
-    views.push(readSheet(records, from + 1, to - 1, sheet, ctx, styleId, g, warnings))
+    views.push(
+      readSheet(records, from + 1, to - 1, sheet, ctx, styleId, g, warnings, (data) => {
+        const picture = bitmapRecordToPng(data)
+        if (picture) sheet.background = picture
+        else warnings.push(`${sheet.name}: Cells couldn't read its background picture.`)
+      }),
+    )
     await options.progress?.(0.1 + (0.85 * (i + 1)) / worksheets.length)
   }
 

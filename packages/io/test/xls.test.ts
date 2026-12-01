@@ -1,9 +1,11 @@
 // Excel 97-2003 workbooks (.xls): files LibreOffice wrote from the made-up samples, read as their .xlsx twins read,
 // and small files built here for the records LibreOffice doesn't write.
 import { readFileSync } from "node:fs"
+import { inflateSync } from "node:zlib"
 import { describe, expect, it } from "vitest"
-import type { Workbook } from "@cells/core"
+import { dataTableBlocks, dataUrlBytes, parseCell, rangeName, type Workbook } from "@cells/core"
 import { isCompoundFile, openXls, openXlsx, XlsError } from "../src"
+import { bitmapRecordToPng } from "../src/xls/bitmap"
 import { rkValue } from "../src/xls/read"
 
 const xls = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/xls/${name}.xls`, import.meta.url)))
@@ -310,5 +312,65 @@ describe("hyperlinks in .xls", () => {
     const plain = (links: Workbook["sheets"][number]["hyperlinks"]) => links.map(({ display: _, ...l }) => l)
     expect(plain(read.workbook.sheets[0].hyperlinks)).toEqual(plain(twin.workbook.sheets[0].hyperlinks))
     expect(read.warnings.join(" ")).not.toContain("hyperlinks")
+  })
+})
+
+describe("data tables and backgrounds in .xls (Excel 365's own file)", () => {
+  it("reads each What-If data table as its TABLE formula, with Excel's values, and calculates it again", async () => {
+    const read = await openXls(xls("leftovers"), "leftovers.xls")
+    const s = read.workbook.sheets[0]
+    const cell = (a: string) => {
+      const { row, col } = parseCell(a)!
+      return [s.cells.input(row, col), s.cells.value(row, col)]
+    }
+    // One input down a column, one across a row, and two.
+    expect(["B5", "B8"].map(cell)).toEqual([
+      ["=TABLE(,B1)", 100],
+      ["=TABLE(,B1)", 160],
+    ])
+    expect(["E5", "H5"].map(cell)).toEqual([
+      ["=TABLE(B1,)", 2],
+      ["=TABLE(B1,)", 5],
+    ])
+    expect(["B12", "D14", "A11"].map(cell)).toEqual([
+      ["=TABLE(B1,B2)", 10],
+      ["=TABLE(B1,B2)", 90],
+      ["=B1*B2", 15],
+    ])
+    expect(dataTableBlocks(s).map(rangeName)).toEqual(["B5:B8", "B12:D14", "E5:H5"])
+    expect(read.warnings.join(" ")).not.toContain("formulas")
+    // Opening calculates every formula again (as for any .xls), so the values above are Cells' own. A changed
+    // formula changes the table.
+    const edit = { input: "=B1*B2+1", value: 0 }
+    read.workbook.transact([{ kind: "setCells", sheet: 0, cells: [{ row: 10, col: 0, data: edit }] }], {
+      label: "Edit",
+    })
+    read.workbook.calculate(true)
+    expect([s.cells.value(13, 3), s.cells.value(4, 1)]).toEqual([91, 100])
+  })
+
+  it("brings the sheet's background picture in as a PNG with Excel's pixels", async () => {
+    const read = await openXls(xls("leftovers"), "leftovers.xls")
+    const picture = read.workbook.sheets[1].background!
+    const { mime, bytes } = dataUrlBytes(picture)!
+    expect(mime).toBe("image/png")
+    const view = new DataView(bytes.buffer, bytes.byteOffset)
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([5, 3])
+    const raw = inflateSync(bytes.subarray(41, 41 + view.getUint32(33)))
+    // Made in the VM as (x × 50, y × 100, 200), top row first, each row after a filter byte.
+    const pixel = (x: number, y: number) => [...raw.subarray(y * 16 + 1 + x * 3, y * 16 + 4 + x * 3)]
+    expect([pixel(0, 0), pixel(4, 0), pixel(2, 2)]).toEqual([
+      [0, 0, 200],
+      [200, 0, 200],
+      [100, 200, 200],
+    ])
+    expect(read.warnings.join(" ")).not.toContain("background")
+    expect(read.workbook.sheets[0].background).toBeUndefined()
+  })
+
+  it("leaves a picture it can't read out, and says so", () => {
+    const record = new Uint8Array(8 + 12)
+    record.set([0x0e, 0x00], 0)
+    expect(bitmapRecordToPng(record)).toBeNull()
   })
 })
