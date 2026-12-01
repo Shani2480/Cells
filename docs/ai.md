@@ -38,8 +38,15 @@ Code: `app/src/ai/prompts.ts` (requests and reading replies), `app/src/ai/AiDial
   one is saved.
 - **Requests** go from Rust (`ai_generate`, streamed as `ai-chunk` events, `ai_cancel` stops one). Ollama only on this
   computer; an OpenAI-compatible endpoint (LM Studio) over https, or http on this computer or the local network.
-- **Not yet:** Inkspire's built-in engine (it downloads and runs a llama.cpp server; `local_ai.rs`). Cells says so and
-  points to Ollama or LM Studio for on-device AI. Sharing Inkspire's engine and model files is the next step.
+- **Built-in engine** (`builtin`, desktop, Linux for now): Inkspire's, with Inkspire's files
+  (`src-tauri/src/local_ai.rs`). Its pinned llama.cpp `llama-server` and the Qwen2.5 models (Small 1.5B, Standard 3B,
+  Best quality 7B) download on first use into `<data dir>/com.aiword.app/local-ai`, each checked against its SHA-256,
+  so a model either app downloaded serves both and either can remove it. The Vulkan build runs on a discrete graphics
+  card, the CPU build otherwise. It starts on the first request on a random localhost port, and stops after ten quiet
+  minutes and when Cells closes (a parent-death signal makes sure). Opt-in, offered with its download size in the
+  setup's AI step and File › Options › AI (`LocalAiFields.tsx`); Windows, macOS and Android say it isn't there yet and
+  point to Ollama or a key. A live check with a real model: `CELLS_LIVE_ROOT=/some/folder cargo test --lib
+live_builtin_engine -- --ignored --nocapture` (downloads a model, a gigabyte or more).
 - **Ink Equation** (Insert › Equation › Ink Equation) reads handwriting on the device, in every build (the browser
   one too): Pix2Text's formula recognizer (MFR 1.5, MIT, a TrOCR encoder/decoder exported to ONNX) run by
   onnxruntime-web in a worker (`app/src/ink/`), WebGPU on a real graphics card, WebAssembly on the processor

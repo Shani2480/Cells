@@ -211,6 +211,14 @@ Phase 3, added at the end:
       Back closes it, double tap edits and the editor stays above the keyboard.
 - [x] Pinch zoom on a real tablet: checked by hand (2026-11-16).
 
+## Phase 11
+
+- [ ] The built-in AI engine with a real model on this Linux machine: download Small from File › Options › AI, ask
+      for a formula and a summary, see it stop after ten quiet minutes and when Cells closes; then Inkspire sees the
+      same model as installed (and the other way round).
+- [ ] Updates end to end, between two published releases: AppImage, Windows setup (passive), macOS app swap, Android
+      (the first-install prompt, then a quiet one on Android 12+); a `.deb` and the Flatpak only told.
+
 ## Not built in Phase 1 (noted for later phases)
 
 - Dragging a selection's border to move it (Phase 3, with drag-and-drop).

@@ -976,14 +976,15 @@ included, on-device and opt-in.
 Chosen 2026-11-30 from the shortlist (data connections, older formats, equation and shape leftovers, the verify
 sweep and digital signatures stay for later). In this order, one commit per part.
 
-- ⬜ 1. The built-in AI engine on the desktop, shared with Inkspire: Inkspire's pinned llama.cpp `llama-server` and
+- ✅ 1. The built-in AI engine on the desktop, shared with Inkspire: Inkspire's pinned llama.cpp `llama-server` and
   its Qwen2.5 models (Small 1.5B, Standard 3B, Best quality 7B), downloaded on first use, checked against their
   SHA-256 and run on a random localhost port, Vulkan on a discrete graphics card, else the processor; stopped after
   ten quiet minutes and when Cells closes. The files live in Inkspire's folder (`com.aiword.app/local-ai`), so a
   model downloaded by either app is used by both, and either can remove it. Opt-in: the setup's AI step and File ›
   Options › AI offer it with the download's size; the AI dialogs say "on this computer". The engine is Linux-only
   in Inkspire, and starts Linux-only here (Windows and macOS builds of the same release exist: added if the
-  Windows build can be checked in the Office VM). Android isn't included (no child processes there).
+  Windows build can be checked in the Office VM). Android isn't included (no child processes there). Done
+  2026-12-01 (7dc3368); a run with a real model is on docs/verify-list.md.
 - ⬜ 2. Conditional formatting rules finished: Manage Rules › Edit Rule (every rule kind, in Excel's Edit
   Formatting Rule dialog) and New Rule's "Format all cells based on their values" (2-colour and 3-colour scales,
   data bars with Negative Value and Axis…, icon sets with their rules, reverse order and icon only; minimum,
