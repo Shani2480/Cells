@@ -4493,3 +4493,215 @@
 .freeform-ghost circle.is-closing {
   fill: var(--icon-accent);
 }
+
+/* Excel's message bar (app/src/updates/UpdateBar.tsx): a pale yellow strip over the formula bar. */
+.message-bar {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid #e8d9a6;
+  background: #fff4ce;
+  color: #323130;
+  font: 13px var(--font-ui);
+  animation: message-bar-in 160ms ease-out;
+}
+
+.dark .message-bar {
+  border-bottom-color: #5c4d1a;
+  background: #433519;
+  color: #f3f2f1;
+}
+
+@keyframes message-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-bar {
+    animation: none;
+  }
+}
+
+.message-bar-title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.message-bar-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.message-bar .dialog-btn {
+  min-width: 0;
+  height: 26px;
+}
+
+.message-bar-link {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.message-bar-close {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+}
+
+.message-bar-close:hover {
+  background: rgb(0 0 0 / 8%);
+}
+
+.dark .message-bar-close:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+html.is-phone .message-bar {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+html.is-phone .message-bar-text {
+  flex-basis: calc(100% - 140px);
+}
+
+/* File › Account › Cells Updates (app/src/updates/AccountUpdates.tsx). */
+.account-updates {
+  align-items: flex-start;
+  margin-top: 12px;
+}
+
+.account-updates > svg {
+  flex: none;
+  color: var(--app-theme-primary);
+}
+
+.account-updates > svg.is-spinning {
+  animation: account-updates-spin 1.2s linear infinite;
+}
+
+@keyframes account-updates-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-updates > svg.is-spinning {
+    animation: none;
+  }
+}
+
+.account-updates-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-updates-progress {
+  width: 100%;
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: var(--app-divider);
+}
+
+.account-updates-progress::-webkit-progress-bar {
+  background: var(--app-divider);
+}
+
+.account-updates-progress::-webkit-progress-value {
+  background: var(--app-theme-primary);
+  transition: width 200ms ease-out;
+}
+
+.account-updates-progress::-moz-progress-bar {
+  background: var(--app-theme-primary);
+}
+
+.account-updates-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.account-updates-menu {
+  position: relative;
+}
+
+.account-updates-menu > .dialog-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-updates-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  width: 300px;
+  flex-direction: column;
+  padding: 4px 0;
+  border: 1px solid var(--app-ribbon-border);
+  border-radius: 6px;
+  background: var(--app-ribbon-card);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 16%);
+}
+
+.account-updates-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--app-ribbon-text);
+  font: 13px var(--font-ui);
+  text-align: left;
+}
+
+.account-updates-list button:hover:not(:disabled) {
+  background: var(--app-hover);
+}
+
+.account-updates-list button:disabled {
+  color: var(--app-ribbon-disabled);
+}
+
+.account-updates-list span {
+  color: var(--app-ribbon-muted);
+  font-size: 12px;
+}
+
+.account-updates-notes {
+  margin-top: 12px;
+}
+
+.account-updates-notes summary {
+  cursor: pointer;
+}
+
+.account-updates-notes p {
+  margin: 8px 0 0;
+  white-space: pre-line;
+  line-height: 1.5;
+}

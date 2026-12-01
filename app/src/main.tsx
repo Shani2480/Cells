@@ -24,10 +24,13 @@ window.addEventListener("contextmenu", (event) => {
   if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault()
 })
 
-const web =
-  import.meta.env.DEV && new URLSearchParams(window.location.search).get("ai") === "demo"
+const query = new URLSearchParams(window.location.search)
+let web =
+  import.meta.env.DEV && query.get("ai") === "demo"
     ? (await import("./platform/demo-ai")).withDemoAi(webPlatform)
     : webPlatform
+if (import.meta.env.DEV && query.get("updates") === "demo")
+  web = (await import("./platform/demo-updates")).withDemoUpdates(web)
 const platform = isTauri() ? tauriPlatform() : web
 setWebPort(platform.web)
 // The spelling dictionaries downloaded earlier (they stay on the device).

@@ -46,6 +46,7 @@ const pick = (s: SharedSettings): SharedSettings => ({
   savedThemes: s.savedThemes,
   hintsEnabled: s.hintsEnabled,
   hintsDismissed: s.hintsDismissed,
+  autoUpdate: s.autoUpdate,
 })
 
 /** Reads the shared file (on start, and when the window is focused again). */

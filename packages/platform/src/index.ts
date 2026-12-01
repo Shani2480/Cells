@@ -79,6 +79,59 @@ export type Platform = {
   readonly screenshot?: ScreenshotPort
   /** Reading files from the web (the desktop app fetches them itself; a browser only where the site allows it). */
   readonly web: WebPort
+  /** Cells updating itself from its GitHub releases (absent in a browser, which always loads the latest). */
+  readonly updates?: UpdatePort
+}
+
+/**
+ * How this copy of Cells was installed decides who updates it: Cells itself (the Windows setup, the macOS app, an
+ * AppImage, the Android app), or the system (a .deb through the package manager, a Flatpak through its software
+ * centre). A development build never updates.
+ */
+export type UpdateInstall = "windows" | "macos" | "appimage" | "android" | "deb" | "flatpak" | "dev"
+
+/**
+ * Where an update stands. The shell owns it (one for all of Cells' windows): `checking` → `none` or `available` →
+ * `downloading` → `ready` (downloaded and checked: its signature on the desktop, its SHA-256 and Android's own
+ * signature check on Android) → `installing`.
+ */
+export type UpdateState = {
+  phase: "idle" | "checking" | "none" | "available" | "downloading" | "ready" | "installing" | "error"
+  /** The newer version, from `available` on. */
+  version?: string
+  /** Its release notes (the release page's text). */
+  notes?: string
+  /** The download's size in bytes, when known. */
+  size?: number
+  received?: number
+  error?: string
+  /** When the last check finished (ms since 1970). */
+  checkedAt?: number
+}
+
+export type UpdateInfo = {
+  install: UpdateInstall
+  /** Whether Cells installs updates itself here (false: the system does, or a development build). */
+  selfUpdates: boolean
+  /** The releases page, for updating by hand. */
+  releasesUrl: string
+}
+
+export interface UpdatePort {
+  info(): Promise<UpdateInfo>
+  state(): Promise<UpdateState>
+  /** Calls back whenever the state changes, in every window. Returns unsubscribe. */
+  onState(callback: (state: UpdateState) => void): () => void
+  /** Looks for a newer version; with `download`, fetches it straight away when one is found. */
+  check(download: boolean): Promise<UpdateState>
+  download(): Promise<void>
+  /**
+   * Installs the downloaded update and starts the new version (the desktop). On Android, hands it to the system's
+   * installer, which may ask first; Cells closes while it installs.
+   */
+  install(): Promise<void>
+  /** Whether a metered connection (mobile data) is in use: Android waits for Wi-Fi before downloading by itself. */
+  metered?(): Promise<boolean>
 }
 
 /** Where an AI request goes: the providers Inkspire uses (LM Studio is an OpenAI-compatible endpoint). */

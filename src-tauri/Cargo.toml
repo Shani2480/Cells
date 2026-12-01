@@ -56,6 +56,11 @@ version = "3"
 default-features = false
 features = ["windows-native"]
 
+# Updates from the GitHub releases, signed by the release workflow (src/updates.rs). Not on Android, which has its own
+# (gen/android/.../AndroidUpdater.kt).
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+tauri-plugin-updater = "2"
+
 [target.'cfg(unix)'.dependencies]
 # The engine must not outlive the app (a parent-death signal, src/local_ai.rs).
 libc = "0.2"

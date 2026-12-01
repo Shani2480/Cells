@@ -123,6 +123,7 @@ class MainActivity : TauriActivity() {
     this.webView = webView
     webView.addJavascriptInterface(AndroidFiles(this), "CellsFiles")
     webView.addJavascriptInterface(AndroidOcr(this, webView), "CellsOcr")
+    webView.addJavascriptInterface(AndroidUpdater(this, webView), "CellsUpdater")
     // Back closes what is open over the sheet (a panel, dialog, menu, the File view or the cell being edited), as Esc
     // does; with nothing open, Cells goes to the background instead of ending with unsaved work. Added after Wry's
     // own handler (web history), so it comes first.

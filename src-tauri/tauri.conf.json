@@ -179,6 +179,13 @@
     }
   },
   "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU3NDA2QkM1OEI4REI4NzQKUldSMHVJMkx4V3RBNXpvZE1TSTVHWE1TTjB2R3BtQWo4S0VocldkV2p6dnBhUkE0NmI4dEpRWnoK",
+      "endpoints": ["https://github.com/Shani2480/Cells/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive"
+      }
+    },
     "deep-link": {
       "desktop": {
         "schemes": ["cells"]

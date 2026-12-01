@@ -202,6 +202,8 @@ import {
 import { folderOf, type RecentFile } from "@/file/recent"
 import type { RecoveredFile } from "@/file/recovery"
 import { TextImportWizard } from "@/file/TextImportWizard"
+import { startUpdates } from "@/updates/updates"
+import { UpdateBar } from "@/updates/UpdateBar"
 import { CreateTableDialog, ResizeTableDialog } from "@/shell/TableDialogs"
 import { SelectDataDialog } from "@/shell/SelectDataDialog"
 import type { CreateTableInit } from "@/sheet/tables"
@@ -488,6 +490,16 @@ export function App({ controller: given }: { controller?: SheetController } = {}
       })
     return () => files.stop()
   }, [files, first])
+
+  // Updates: every window shows where they stand; the one Cells started with looks for them (src/updates).
+  useEffect(
+    () =>
+      startUpdates(platform.updates, {
+        primary: platform.window.primary !== false,
+        auto: () => useSettings.getState().autoUpdate,
+      }),
+    [platform],
+  )
 
   // Closing the window asks about unsaved changes (a browser tab can only show its own prompt).
   useEffect(
@@ -1368,6 +1380,8 @@ function WorkbookWindow({
     closeDialog()
   }
 
+  // An update ready to install shows in Excel's message bar, over the formula bar.
+  const updateBar = <UpdateBar files={files} onWhatsNew={() => setBackstage("account")} />
   const formulaBar = controller.showFormulaBar ? (
     <FormulaBar
       controller={controller}
@@ -1376,6 +1390,12 @@ function WorkbookWindow({
       onInsertFunction={() => openDialog("insertFunction")}
     />
   ) : null
+  const topBars = (
+    <>
+      {updateBar}
+      {formulaBar}
+    </>
+  )
   const accessibilityPane = (
     <AccessibilityPane controller={controller} onDone={focusGrid} onDialog={(name) => openDialog(name)} />
   )
@@ -1468,7 +1488,7 @@ function WorkbookWindow({
             registry={registry}
             tabs={paletteTabs}
             title={controller.group.active ? `${doc.windowTitle} [Group]` : doc.windowTitle}
-            formulaBar={formulaBar}
+            formulaBar={topBars}
             onFile={() => setBackstage("home")}
             onFocusGrid={focusGrid}
             onTitle={files.multiple ? () => setWorkbookSheet(true) : undefined}
@@ -1542,7 +1562,7 @@ function WorkbookWindow({
                 ]}
               />
             ) : null}
-            {formulaBar}
+            {topBars}
             <div className="sheet-row">
               {controller.clipboardPaneOpen ? clipboardPane : null}
               <main className="sheet-area">{grid}</main>

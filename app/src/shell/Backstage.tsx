@@ -4,6 +4,7 @@ import { CURRENT_VERSION, RELEASE_NOTES } from "@/about/release-notes"
 import type { FileCommands } from "@/file/commands"
 import { folderOf, type RecentFile } from "@/file/recent"
 import { cn } from "@/lib/cn"
+import { AccountUpdates } from "@/updates/AccountUpdates"
 import type { SheetController } from "@/sheet/controller"
 import type { PageSetupTab } from "./PageSetupDialog"
 import { ExportPage, PrintPage } from "./PrintPage"
@@ -146,7 +147,7 @@ export function Backstage({
         ))}
       </nav>
       <main className="backstage-page">
-        {page === "account" ? <AccountPage /> : null}
+        {page === "account" ? <AccountPage files={files} /> : null}
         {files && (page === "home" || page === "new") ? (
           <HomePage
             title={page === "home" ? greeting() : "New"}
@@ -366,7 +367,7 @@ function BlankSheetThumb() {
   )
 }
 
-function AccountPage() {
+function AccountPage({ files }: { files?: FileCommands | null }) {
   return (
     <div className="backstage-content">
       <h1>Account</h1>
@@ -378,6 +379,7 @@ function AccountPage() {
           <p className="about-text">A spreadsheet that works offline, on your own machine.</p>
         </div>
       </section>
+      <AccountUpdates files={files} />
       <h2 className="whats-new-title">What's New</h2>
       <div className="whats-new">
         {RELEASE_NOTES.map((note) => (

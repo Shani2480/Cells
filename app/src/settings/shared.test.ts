@@ -43,6 +43,7 @@ describe("the settings file shared with Inkspire", () => {
       savedThemes: [],
       hintsEnabled: true,
       hintsDismissed: [],
+      autoUpdate: true,
     })
     expect(hasSharedValues(inkspire)).toBe(true)
   })

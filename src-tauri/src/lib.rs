@@ -6,6 +6,8 @@ mod local_ai;
 #[cfg(desktop)]
 mod menu;
 mod screenshot;
+#[cfg(desktop)]
+mod updates;
 mod web;
 mod windows;
 
@@ -478,6 +480,11 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
         deliver(app, openable_arguments(&argv, Path::new(&cwd)));
     }));
+    // Updates (src/updates.rs): the desktop only.
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default());
     builder
         .plugin(tauri_plugin_deep_link::init())
         // Insert › Link: web pages, e-mail and files open in the system's apps.
@@ -561,7 +568,17 @@ pub fn run() {
             local_ai::local_ai_cancel_install,
             local_ai::local_ai_remove,
             screenshot::take_screenshot,
-            web::fetch_url
+            web::fetch_url,
+            #[cfg(desktop)]
+            updates::update_info,
+            #[cfg(desktop)]
+            updates::update_state,
+            #[cfg(desktop)]
+            updates::update_check,
+            #[cfg(desktop)]
+            updates::update_download,
+            #[cfg(desktop)]
+            updates::update_install
         ])
         .build(tauri::generate_context!())
         .expect("error while running Cells")
@@ -569,6 +586,9 @@ pub fn run() {
             // The built-in engine goes with the app.
             if let tauri::RunEvent::Exit = _event {
                 local_ai::shutdown();
+                // A downloaded update goes in place as Cells quits (src/updates.rs).
+                #[cfg(desktop)]
+                updates::install_on_exit(_app);
             }
             // macOS hands files opened from the Finder (or dropped on the Dock icon) to the running app as an event,
             // not as arguments. cells:// links come through the deep-link plugin instead.

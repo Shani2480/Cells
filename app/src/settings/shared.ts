@@ -96,6 +96,8 @@ export type SharedSettings = {
   hintsEnabled: boolean
   /** The hints already dismissed, by id (`apps.cells.hintsDismissed`); emptied by Show hints again. */
   hintsDismissed: string[]
+  /** Cells looks for updates and downloads them by itself (on by default; `apps.cells.autoUpdate`). */
+  autoUpdate: boolean
 }
 
 export const SETTINGS_VERSION = 1
@@ -129,6 +131,7 @@ export const DEFAULT_SETTINGS: SharedSettings = {
   savedThemes: [],
   hintsEnabled: true,
   hintsDismissed: [],
+  autoUpdate: true,
 }
 
 type Json = Record<string, unknown>
@@ -196,6 +199,7 @@ export function parseShared(source: string | null): SharedSettings {
     hintsDismissed: Array.isArray(cells.hintsDismissed)
       ? cells.hintsDismissed.filter((id): id is string => typeof id === "string")
       : [],
+    autoUpdate: cells.autoUpdate !== false,
   }
 }
 
@@ -307,6 +311,7 @@ const PLACES: Record<keyof SharedSettings, string[]> = {
   savedThemes: ["themes", "saved"],
   hintsEnabled: ["apps", "cells", "hints"],
   hintsDismissed: ["apps", "cells", "hintsDismissed"],
+  autoUpdate: ["apps", "cells", "autoUpdate"],
 }
 
 /**

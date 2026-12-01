@@ -11,13 +11,53 @@ One tag builds every installer (`.github/workflows/release.yml`):
 | macOS    | `Cells_<v>_universal.dmg`       | Apple Silicon and Intel in one app                  | Signed ad hoc, not notarized: the first open needs right-click › Open                        |
 | Android  | `Cells_<v>_android.apk`, `.aab` | arm64 and x86_64, from `main`                       | Uploaded only when signed (below); id `app.cells`                                            |
 
+## Updates
+
+Installed copies update themselves from the GitHub releases; Cells is in no store (decided 2026-12-01: not Google
+Play). The release job writes two files next to the installers, and copies read them from the newest release
+(`releases/latest/download/…`), so only a published release reaches anyone.
+
+| Install                                 | How it updates                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| Windows setup, macOS app, AppImage      | Itself (`src-tauri/src/updates.rs`, Tauri's updater, `latest.json`)             |
+| Android                                 | Itself (`AndroidUpdater.kt`, `latest-android.json`, Android's PackageInstaller) |
+| `.deb`                                  | The system's package manager; Cells only says a newer version is out            |
+| Flatpak                                 | Its software centre; Cells only says a newer version is out                     |
+| Development build (`npm run tauri dev`) | Never                                                                           |
+
+- **When:** 15 s after Cells starts and then every 12 hours (not again within 12 hours of the last check), from the
+  window Cells started with, while File › Account › Update Options › Enable Updates is on (default; the setting is
+  `apps.cells.autoUpdate` in the shared settings file). A newer version is downloaded straight away; Android waits
+  for Wi-Fi (Account offers Download on mobile data). Update Now checks at once.
+- **Installing:** a message bar says the update is ready. Restart now asks about unsaved work as closing does, then
+  installs and starts the new version (with other Cells windows open it asks to close them first). On Linux and
+  macOS an update not installed by then goes in when Cells quits. Windows runs the setup in passive mode. Android hands
+  the `.apk` to its installer, which asks to allow installs from Cells the first time; Cells closes while it installs
+  and is opened again by hand. After the update What's New opens once, as after any update.
+- **Trust:** the desktop installers are signed with the updater key (minisign) and checked against the public key in
+  `tauri.conf.json` before anything is installed. The `.apk` is checked against the SHA-256 in `latest-android.json`,
+  must be `app.cells` with a higher version code, and Android installs it only if it is signed with the same key as
+  the copy installed (so a debug build can't be updated by a release, and the other way round).
+
+**The updater key.** Its private half is kept outside the repository (`~/.tauri/cells-updater.key`, with its password
+in `cells-updater.key.password`); the release job reads it from the secrets `TAURI_SIGNING_PRIVATE_KEY` (the key
+file's text) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Without them the installers are built unsigned for updates and
+the release gets no `latest.json` (a warning says so), so installed copies stay on their version. Losing the key means
+copies can no longer update themselves: a new key needs a release that is installed by hand. Back the key up.
+
+`scripts/updater-flag.sh` turns on the signed update files (`bundle.createUpdaterArtifacts`) only when the key is
+there, so local builds need no key. `scripts/update-manifests.mjs` writes the two files (tested with
+`node --test scripts/`). The first version with the updater has to be installed by hand; every later one arrives by
+itself.
+
+To try it in the browser dev build: `?updates=demo` fakes a newer version (`app/src/platform/demo-updates.ts`).
+
 ## Android signing
 
 Every Android update must be signed with the same key as the version already installed. Cells reuses Inkspire's
 key (decided 2026-11-16): the release job reads the secrets `ANDROID_KEY_BASE64` (the `.jks` file, base64) and
-`ANDROID_KEY_PASSWORD`, with the key alias `inkspire`, as Inkspire's workflow does. Copy those two secrets from
-Inkspire's repository settings into this one before the first Android release. Until then the job builds unsigned,
-warns, and uploads nothing. Debug builds (`npm run tauri android build -- --debug`) use the local debug key.
+`ANDROID_KEY_PASSWORD`, with the key alias `inkspire`, as Inkspire's workflow does. Both are set in this repository
+(2026-12-01, from Inkspire's key file); without them the job builds unsigned, warns, and uploads nothing. Debug builds (`npm run tauri android build -- --debug`) use the local debug key.
 
 The version code comes from the version (`0.6.0` → 6000), so it rises with every release.
 

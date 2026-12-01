@@ -7,6 +7,9 @@ import type {
   Platform,
   ScreenshotPort,
   SystemFacts,
+  UpdateInfo,
+  UpdatePort,
+  UpdateState,
 } from "@cells/platform"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
@@ -14,6 +17,7 @@ import { readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-man
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { openPath, openUrl } from "@tauri-apps/plugin-opener"
 import { onOpenedDocuments } from "./android-files"
+import { androidUpdates } from "./android-updates"
 import { tauriFiles } from "./tauri-files"
 import { displayMediaScreenshot, webPlatform } from "./web"
 
@@ -78,6 +82,7 @@ export function tauriPlatform(): Platform {
     },
     ai: tauriAi(),
     screenshot: tauriScreenshot(webPlatform.os),
+    updates: webPlatform.os === "android" ? (androidUpdates(RELEASES_URL) ?? undefined) : tauriUpdates(),
     web: {
       async fetch(url) {
         const got = await invoke<{ bytes: number[]; contentType: string }>("fetch_url", { url })
@@ -181,6 +186,36 @@ export function tauriPlatform(): Platform {
         }
       },
     },
+  }
+}
+
+const RELEASES_URL = "https://github.com/Shani2480/Cells/releases/latest"
+
+/** Updates on the desktop (src-tauri/src/updates.rs): one state in the shell, heard by every window. */
+function tauriUpdates(): UpdatePort {
+  return {
+    info: () =>
+      invoke<UpdateInfo>("update_info").catch((): UpdateInfo => ({
+        install: "dev",
+        selfUpdates: false,
+        releasesUrl: RELEASES_URL,
+      })),
+    state: () => invoke<UpdateState>("update_state"),
+    onState(callback) {
+      let disposed = false
+      let unlisten: (() => void) | undefined
+      void listen<UpdateState>("update-state", (event) => callback(event.payload)).then((fn) => {
+        unlisten = fn
+        if (disposed) fn()
+      })
+      return () => {
+        disposed = true
+        unlisten?.()
+      }
+    },
+    check: (download) => invoke<UpdateState>("update_check", { download }).catch(failure),
+    download: () => invoke<void>("update_download").catch(failure),
+    install: () => invoke<void>("update_install").catch(failure),
   }
 }
 

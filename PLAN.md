@@ -992,7 +992,13 @@ sweep and digital signatures stay for later). In this order, one commit per part
 - ⬜ 3. Phone and tablet: the `android` branch brought up to 0.11.0; simple touch forms of what still needs a mouse
   (chart elements, dragging pane dividers); Ink Equation with a real pen on the tablet, Find and Replace with the
   phone's keyboard, and the AI engine's absence on Android said plainly.
-- ⬜ 4. Version 0.11.0 with its release notes and hints for the new special features.
+- ✅ 3b. Updates (asked 2026-12-01, not Google Play): Cells updates itself from its GitHub releases — the Windows
+  setup, macOS app and AppImage through Tauri's signed updater, Android through its own `.apk` and PackageInstaller;
+  a `.deb` and the Flatpak are left to the system and only told a newer version is out. File › Account › Cells
+  Updates and Excel's message bar (docs/release.md, "Updates"). The updater and Android key secrets are in the repository
+  (2026-12-01); still to see: a real update between two releases on each system.
+- ⬜ 4. Version 0.11.0 with its release notes (including that Cells now updates itself; the first version with the
+  updater is installed by hand) and hints for the new special features.
 
 ## 4. Verifying against Excel (all phases)
 

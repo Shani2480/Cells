@@ -20,6 +20,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # The release scripts (the update files, scripts/update-manifests.mjs).
+      - run: node --test scripts/
       - run: npm run build
 
   rust:

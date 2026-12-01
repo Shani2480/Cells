@@ -2,6 +2,29 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Cells updates itself (for 0.11.0)
+
+**Built**
+
+- Updates from the GitHub releases, no store (`docs/release.md`, "Updates"). Desktop: Tauri's updater driven from
+  Rust (`src-tauri/src/updates.rs`), so the webview needs no new package; signed installers checked against the
+  public key; the AppImage, Windows setup and macOS app update themselves, a `.deb` or Flatpak only hears that a newer
+  version exists. Android: `AndroidUpdater.kt` (`window.CellsUpdater`) downloads the signed `.apk`, checks its
+  SHA-256, version code and package, and installs it with PackageInstaller (`REQUEST_INSTALL_PACKAGES`).
+- When: 15 s after start, then every 12 hours, from the first window, while updates are on (default; Android over
+  Wi-Fi). File › Account › Cells Updates, like Office's: status, progress, Restart now, Update Options (Update Now,
+  Disable/Enable Updates, View Updates) and the new version's notes. Excel's yellow message bar says when an update is
+  ready; Restart now asks about unsaved work first.
+- Release workflow: installers signed with the updater key when its secrets are set (`scripts/updater-flag.sh`), and
+  `latest.json` and `latest-android.json` written before the release is published (`scripts/update-manifests.mjs`).
+
+**Checked:** Vitest (`app/src/updates/updates.test.tsx`: when checks run and download, Wi-Fi on Android, the bar,
+Restart now with unsaved work and other windows, the Account menu), `cargo test` (who updates a Linux copy),
+`node --test scripts/` (the manifests), Android Kotlin compiled, screenshots light and dark (`?updates=demo`).
+
+**Open:** a real update from one release to the next on each system (needs the updater secrets and two releases);
+Windows passive install and macOS app swap not seen yet; Android's first-install permission prompt on the tablet.
+
 ## 2026-11-16 — Phase 6: packaging, Android tablets and phones (0.6.0)
 
 **Built**
