@@ -17,12 +17,15 @@ export type MenuBarAction =
   | { kind: "close" }
   | { kind: "selectAll" }
   | { kind: "toggleRibbon" }
+  /** File › Account with its Cells Updates, looking for an update at once. */
+  | { kind: "checkUpdates" }
   /** Closes the window, which asks about unsaved changes first; Cells ends with its window. */
   | { kind: "quit" }
 
 /** The ids `menu.rs` sends (without its `cmd:` prefix). */
 export const MENU_BAR_IDS = [
   "About",
+  "CheckForUpdates",
   "Settings",
   "Quit",
   "FileNew",
@@ -55,6 +58,8 @@ export function menuBarAction(id: string, editing: boolean): MenuBarAction | nul
     case "About":
     case "WhatsNew":
       return { kind: "backstage", page: "about" }
+    case "CheckForUpdates":
+      return { kind: "checkUpdates" }
     case "Settings":
       return { kind: "dialog", name: "options" }
     case "FilePrint":

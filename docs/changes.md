@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was checked, what is still open.
 
+## 2026-12-01 — Version 0.13.1 (fixes from the Mac)
+
+**Fixed:** the setup's AI step overflowed the dialog on a Mac once the built-in model's fields showed (it now grows,
+then scrolls inside); an Ollama or LM Studio address on another computer was still called "on this computer"
+(`aiServerHost` and `aiName` in `app/src/ai/client.ts` name it by its address); the macOS menu bar had no Check for
+Updates (now in the Cells and Help menus, opening File › Account and checking at once).
+
 ## 2026-12-01 — Version 0.13.0 (Phase 13, part 6)
 
 **Built:** version 0.13.0 (package.json, tauri.conf.json, Cargo.toml and the Flatpak metainfo) with its release notes:

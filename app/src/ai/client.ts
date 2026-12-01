@@ -4,8 +4,8 @@ import { DEFAULT_ADDRESSES, type AiProviderName, type SharedSettings } from "@/s
 /** The provider names as File › Options › AI shows them (Inkspire's names). */
 export const PROVIDER_LABELS: Record<AiProviderName, string> = {
   builtin: "Built-in model (on this computer)",
-  ollama: "Ollama (on this computer)",
-  lmstudio: "LM Studio (on this computer)",
+  ollama: "Ollama (this computer or your network)",
+  lmstudio: "LM Studio (this computer or your network)",
   compatible: "OpenAI-compatible endpoint",
   openai: "OpenAI",
   anthropic: "Anthropic",
@@ -24,6 +24,35 @@ export function providerLabel(provider: AiProviderName, os: string): string {
   if (provider === "ollama") return "Ollama (on a computer on your network)"
   if (provider === "lmstudio") return "LM Studio (on a computer on your network)"
   return PROVIDER_LABELS[provider]
+}
+
+/** The computer an Ollama or LM Studio address points at, or "" when it's this one (or no address is set). */
+export function aiServerHost(address: string | undefined): string {
+  const text = address?.trim()
+  if (!text) return ""
+  try {
+    const host = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `http://${text}`).hostname
+      .replace(/^\[|\]$/g, "")
+      .toLowerCase()
+    return host === "localhost" || host === "::1" || host === "0.0.0.0" || /^127\./.test(host) ? "" : host
+  } catch {
+    return ""
+  }
+}
+
+/**
+ * The chosen AI's name for the notices ("Sends … to …", "Asking …"): an Ollama or LM Studio server on another
+ * computer is named by its address ("Ollama on 192.168.1.20"), so nobody is told it stays on this one.
+ */
+export function aiName(s: Pick<SharedSettings, "aiProvider" | "aiAddresses">, os = ""): string {
+  const provider = s.aiProvider
+  if (!provider) return ""
+  if (provider === "ollama" || provider === "lmstudio") {
+    const host = aiServerHost(s.aiAddresses[provider])
+    if (host) return `${provider === "ollama" ? "Ollama" : "LM Studio"} on ${host}`
+    if (os !== "android") return `${provider === "ollama" ? "Ollama" : "LM Studio"} (on this computer)`
+  }
+  return providerLabel(provider, os)
 }
 
 /** Where requests go with these settings, or what's missing. */

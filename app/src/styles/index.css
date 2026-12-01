@@ -2346,8 +2346,10 @@ html.is-browser .app-window-frame {
 .setup {
   display: flex;
   gap: 18px;
-  /* The same height on every step, so the buttons don't move. */
-  height: 236px;
+  /* The same height on the short steps, so the buttons don't move; a longer one (AI with the built-in model's
+     download) grows the dialog, and past the window's height scrolls inside. */
+  min-height: 236px;
+  max-height: calc(100vh - 200px);
 }
 
 .setup-steps {
@@ -2397,6 +2399,10 @@ html.is-browser .app-window-frame {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for focus rings, which the scroll box would clip. */
+  padding: 2px;
 }
 
 .setup-title {

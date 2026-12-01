@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { usePlatform } from "@/platform/context"
 import { useSettings } from "@/settings/settings"
-import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS } from "./client"
+import { aiName, aiTarget, LOCAL_PROVIDERS } from "./client"
 import { pivotRequest, readPivotReply } from "./pivot-prompt"
 
 /** Is AI on and set up, so "Describe the PivotTable you want" can be offered? (It's opt-in: hidden otherwise.) */
@@ -40,6 +40,7 @@ export function DescribePivot({
   const target = aiTarget(settings)
   if ("problem" in target) return null
   const provider = settings.aiProvider as Exclude<typeof settings.aiProvider, "">
+  const name = aiName(settings, platform.os)
   const local = LOCAL_PROVIDERS.includes(provider)
 
   const ask = () => {
@@ -108,7 +109,7 @@ export function DescribePivot({
       </div>
       {running ? (
         <p className="dialog-note" aria-live="polite">
-          Asking {PROVIDER_LABELS[provider]}…
+          Asking {name}…
         </p>
       ) : null}
       {run.state === "failed" ? (
@@ -117,7 +118,7 @@ export function DescribePivot({
         </p>
       ) : null}
       <p className="dialog-note describe-pivot-notice">
-        Sends the column names and a few values from each to {PROVIDER_LABELS[provider]}
+        Sends the column names and a few values from each to {name}
         {local ? "" : ", outside this computer"}. The AI only picks the layout: Cells works out the numbers.
       </p>
     </div>

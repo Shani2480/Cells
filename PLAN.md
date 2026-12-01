@@ -1073,6 +1073,9 @@ order, one commit per part.
   each run's look; a paste isn't corrected. Checked by unit tests and by typing into a text box in the browser.
 - ✅ 6. Version 0.13.0 with its release notes and hints (hints "Colour your icons" and "Gradients, shadows and glows
   in charts", added with parts 2 and 4). Done 2026-12-01.
+- ✅ 0.13.1 (2026-12-01), fixes reported from the Mac: the setup's AI step grows and scrolls instead of running off
+  the dialog; an Ollama or LM Studio server on another computer is named by its address, not "on this computer";
+  Check for Updates… in the macOS menu bar (Cells and Help menus).
 
 ## 4. Verifying against Excel (all phases)
 

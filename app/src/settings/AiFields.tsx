@@ -1,7 +1,7 @@
 import { InkEquationOffer } from "@/ink/InkEquationDialog"
 import { useEffect, useId, useState } from "react"
 import type { AiKeyStatus } from "@cells/platform"
-import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS, providerLabel } from "@/ai/client"
+import { aiServerHost, aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS, providerLabel } from "@/ai/client"
 import { usePlatform } from "@/platform/context"
 import type { FieldsProps } from "./SettingsFields"
 import { LocalAiFields } from "./LocalAiFields"
@@ -216,7 +216,9 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
       ) : provider && value.aiEnabled ? (
         <p className="dialog-note">
           {LOCAL_PROVIDERS.includes(provider)
-            ? platform.os === "android"
+            ? isAddressed(provider) && aiServerHost(value.aiAddresses[provider])
+              ? `Runs on ${aiServerHost(value.aiAddresses[provider])}: your cells go to that computer and nowhere else.`
+              : platform.os === "android"
               ? "Runs on your own computer: your cells stay on your network."
               : "Runs on this computer: your cells stay here."
             : `The cells a tool is about are sent to ${PROVIDER_LABELS[provider]}.`}{" "}

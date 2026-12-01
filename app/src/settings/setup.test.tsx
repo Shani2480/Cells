@@ -158,6 +158,10 @@ describe("AI tools (Home › AI Tools)", () => {
     fireEvent.change(screen.getByLabelText("Use:"), { target: { value: "ollama" } })
     expect(screen.getByLabelText("Address:")).toHaveAttribute("placeholder", "http://127.0.0.1:11434")
     expect(screen.getByText(/Runs on this computer/)).toBeInTheDocument()
+    // A server on another computer isn't called this computer.
+    fireEvent.change(screen.getByLabelText("Address:"), { target: { value: "http://192.168.1.20:11434" } })
+    expect(screen.getByText(/Runs on 192\.168\.1\.20: your cells go to that computer/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("Address:"), { target: { value: "" } })
     fireEvent.click(screen.getByRole("button", { name: "Test Connection" }))
     expect(await screen.findByText("Connected.")).toBeInTheDocument()
     expect(ai.tested[0]).toMatchObject({ provider: "ollama", baseUrl: "http://127.0.0.1:11434" })

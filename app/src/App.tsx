@@ -203,7 +203,7 @@ import {
 import { folderOf, type RecentFile } from "@/file/recent"
 import type { RecoveredFile } from "@/file/recovery"
 import { TextImportWizard } from "@/file/TextImportWizard"
-import { startUpdates } from "@/updates/updates"
+import { checkNow, startUpdates } from "@/updates/updates"
 import { UpdateBar } from "@/updates/UpdateBar"
 import { CreateTableDialog, ResizeTableDialog } from "@/shell/TableDialogs"
 import { SelectDataDialog } from "@/shell/SelectDataDialog"
@@ -1371,7 +1371,10 @@ function WorkbookWindow({
     else if (action.kind === "saveAs") void files.saveAs()
     else if (action.kind === "close") void files.close()
     else if (action.kind === "toggleRibbon") ribbonHandle.current?.toggleCollapsed()
-    else void platform.window.close()
+    else if (action.kind === "checkUpdates") {
+      setBackstage("account")
+      void checkNow()
+    }    else void platform.window.close()
   }
   useEffect(() => platform.window.onMenuCommand?.((id) => onMenuCommand.current(id)), [platform])
 

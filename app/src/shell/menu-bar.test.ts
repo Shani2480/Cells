@@ -21,6 +21,10 @@ describe("the macOS menu bar", () => {
     for (const id of ids) expect(menuBarAction(id, false), id).not.toBeNull()
   })
 
+  it("Check for Updates opens File › Account and looks at once", () => {
+    expect(menuBarAction("CheckForUpdates", false)).toEqual({ kind: "checkUpdates" })
+  })
+
   it("Undo, Redo and Select All work on the text being edited, else on the workbook", () => {
     expect(menuBarAction("Undo", false)).toEqual({ kind: "command", id: "Undo" })
     expect(menuBarAction("Undo", true)).toEqual({ kind: "text", command: "undo" })

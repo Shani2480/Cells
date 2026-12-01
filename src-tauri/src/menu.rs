@@ -15,6 +15,7 @@ pub const PREFIX: &str = "cmd:";
 /// Cells' own items: id, label, shortcut (as Tauri writes accelerators; `Cmd` is ⌘, `Ctrl` is ⌃).
 const ITEMS: &[(&str, &str, Option<&str>)] = &[
     ("About", "About Cells", None),
+    ("CheckForUpdates", "Check for Updates…", None),
     ("Settings", "Settings…", Some("Cmd+,")),
     ("Quit", "Quit Cells", Some("Cmd+Q")),
     ("FileNew", "New Workbook", Some("Cmd+N")),
@@ -53,6 +54,7 @@ fn item<R: Runtime>(app: &AppHandle<R>, id: &str) -> tauri::Result<MenuItem<R>> 
 pub fn menu_bar<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let cells = SubmenuBuilder::new(app, "Cells")
         .item(&item(app, "About")?)
+        .item(&item(app, "CheckForUpdates")?)
         .separator()
         .item(&item(app, "Settings")?)
         .separator()
@@ -102,7 +104,9 @@ pub fn menu_bar<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .minimize()
         .maximize()
         .build()?;
+    // Excel for Mac has Check for Updates in Help as well.
     let help = SubmenuBuilder::new(app, "Help")
+        .item(&item(app, "CheckForUpdates")?)
         .item(&item(app, "WhatsNew")?)
         .build()?;
     MenuBuilder::new(app)

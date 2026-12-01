@@ -4,7 +4,7 @@ import { usePlatform } from "@/platform/context"
 import { useSettings } from "@/settings/settings"
 import type { SheetController } from "@/sheet/controller"
 import { Dialog } from "@/shell/Dialog"
-import { aiTarget, LOCAL_PROVIDERS, PROVIDER_LABELS } from "./client"
+import { aiName, aiTarget, LOCAL_PROVIDERS } from "./client"
 import {
   chartRequest,
   dataRange,
@@ -148,7 +148,8 @@ export function AiDialog({
       : tool === "explain"
         ? `${scope.cell}'s formula and the cells around it`
         : `the cells in ${scope.range}`
-  const notice = `Sends ${sends} to ${PROVIDER_LABELS[provider]}${local ? "" : ", outside this computer"}.`
+  const name = aiName(settings, platform.os)
+  const notice = `Sends ${sends} to ${name}${local ? "" : ", outside this computer"}.`
   const running = run.state === "running"
   const done = run.state === "done"
   const reply = done ? run.text : ""
@@ -289,7 +290,7 @@ export function AiDialog({
         ) : null}
         {running && tool !== "explain" && tool !== "summary" ? (
           <p className="dialog-note" aria-live="polite">
-            Asking {PROVIDER_LABELS[provider]}…
+            Asking {name}…
           </p>
         ) : null}
         {run.state === "failed" ? (
