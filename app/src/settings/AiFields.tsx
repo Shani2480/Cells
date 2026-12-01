@@ -219,8 +219,8 @@ export function AiFields({ value, onChange, compact = false }: FieldsProps & { c
             ? isAddressed(provider) && aiServerHost(value.aiAddresses[provider])
               ? `Runs on ${aiServerHost(value.aiAddresses[provider])}: your cells go to that computer and nowhere else.`
               : platform.os === "android"
-              ? "Runs on your own computer: your cells stay on your network."
-              : "Runs on this computer: your cells stay here."
+                ? "Runs on your own computer: your cells stay on your network."
+                : "Runs on this computer: your cells stay here."
             : `The cells a tool is about are sent to ${PROVIDER_LABELS[provider]}.`}{" "}
           Inkspire uses the same choice and keys.
         </p>

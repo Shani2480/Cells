@@ -1374,7 +1374,7 @@ function WorkbookWindow({
     else if (action.kind === "checkUpdates") {
       setBackstage("account")
       void checkNow()
-    }    else void platform.window.close()
+    } else void platform.window.close()
   }
   useEffect(() => platform.window.onMenuCommand?.((id) => onMenuCommand.current(id)), [platform])
 

@@ -11,7 +11,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     notes: [
       "On a Mac, Check for Updates… is now in the Cells menu and the Help menu. It opens File › Account and looks for a new version at once.",
       "The setup's AI step no longer runs off the bottom of the window when you turn the AI options on: it grows to fit, and scrolls in a small window.",
-      "An Ollama or LM Studio server on another computer is no longer called \"on this computer\": the AI settings and the AI tools name it by its address.",
+      'An Ollama or LM Studio server on another computer is no longer called "on this computer": the AI settings and the AI tools name it by its address.',
     ],
   },
   {
